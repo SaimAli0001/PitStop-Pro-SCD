@@ -1,0 +1,141 @@
+package com.example.pitstoppro.adapter;
+
+import android.content.Context;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.PopupMenu;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.example.pitstoppro.R;
+import com.example.pitstoppro.boundary.view.PitStopRouteMapView;
+import com.example.pitstoppro.entity.LocationSample;
+import com.example.pitstoppro.entity.Trip;
+import com.example.pitstoppro.utils.FormatUtils;
+import com.example.pitstoppro.utils.TripSourceFormatter;
+
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** RecyclerView adapter for Trip History cards (Screen 06) with real lite-mode map preview and Delete action. */
+public class TripHistoryAdapter extends RecyclerView.Adapter<TripHistoryAdapter.ViewHolder> {
+
+    public interface OnTripClickListener {
+        void onTripClick(Trip trip);
+        default void onDeleteTripClick(Trip trip) {}
+    }
+
+    private final List<Trip> trips;
+    private final Map<Long, List<LocationSample>> samplesByTripId;
+    private final OnTripClickListener listener;
+    private final Set<PitStopRouteMapView> createdMapViews = new HashSet<>();
+
+    public TripHistoryAdapter(List<Trip> trips, OnTripClickListener listener) {
+        this(trips, Collections.emptyMap(), listener);
+    }
+
+    public TripHistoryAdapter(List<Trip> trips,
+                              Map<Long, List<LocationSample>> samplesByTripId,
+                              OnTripClickListener listener) {
+        this.trips = trips;
+        this.samplesByTripId = samplesByTripId != null ? samplesByTripId : Collections.emptyMap();
+        this.listener = listener;
+    }
+
+    @NonNull
+    @Override
+    public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_trip_history, parent, false);
+        ViewHolder holder = new ViewHolder(view);
+        if (holder.mapPreview != null) {
+            holder.mapPreview.onCreate(null);
+            holder.mapPreview.onStart();
+            holder.mapPreview.onResume();
+            createdMapViews.add(holder.mapPreview);
+        }
+        return holder;
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+        Trip trip = trips.get(position);
+        Context ctx = holder.itemView.getContext();
+
+        holder.tvDateTime.setText(trip.getDateLabel() + " • " + trip.getTimeRangeLabel());
+        holder.tvDateTime.setTextColor(ContextCompat.getColor(ctx,
+                position == 0 ? R.color.accent_lime : R.color.text_secondary));
+        holder.tvDistance.setText(FormatUtils.formatKmOneDecimal(trip.getDistanceKm()));
+        holder.tvRoute.setText(trip.getRouteLabel());
+        holder.tvDurationSource.setText("Duration: " + trip.getDurationLabel() + " • "
+                + TripSourceFormatter.format(trip.getSourceLabel()));
+
+        if (holder.mapPreview != null) {
+            List<LocationSample> samples = samplesByTripId.get(trip.getTripId());
+            if (samples != null && samples.size() >= 2) {
+                holder.mapPreview.setVisibility(View.VISIBLE);
+                holder.mapPreview.setRoutePoints(samples);
+            } else {
+                holder.mapPreview.setVisibility(View.GONE);
+            }
+        }
+
+        holder.itemView.setOnClickListener(v -> {
+            if (listener != null) listener.onTripClick(trip);
+        });
+
+        holder.btnMenu.setOnClickListener(v -> {
+            PopupMenu popup = new PopupMenu(ctx, holder.btnMenu);
+            popup.getMenu().add(0, 1, 0, "Delete Trip");
+            popup.setOnMenuItemClickListener(item -> {
+                if (item.getItemId() == 1 && listener != null) {
+                    listener.onDeleteTripClick(trip);
+                    return true;
+                }
+                return false;
+            });
+            popup.show();
+        });
+    }
+
+    public void destroyMapViews() {
+        for (PitStopRouteMapView mv : createdMapViews) {
+            mv.onPause();
+            mv.onStop();
+            mv.onDestroy();
+        }
+        createdMapViews.clear();
+    }
+
+    @Override
+    public int getItemCount() {
+        return trips.size();
+    }
+
+    static class ViewHolder extends RecyclerView.ViewHolder {
+        final TextView tvDateTime;
+        final TextView tvDistance;
+        final TextView tvRoute;
+        final TextView tvDurationSource;
+        final ImageView btnMenu;
+        final PitStopRouteMapView mapPreview;
+
+        ViewHolder(@NonNull View itemView) {
+            super(itemView);
+            tvDateTime = itemView.findViewById(R.id.tvTripDateTime);
+            tvDistance = itemView.findViewById(R.id.tvTripDistance);
+            tvRoute = itemView.findViewById(R.id.tvTripRoute);
+            tvDurationSource = itemView.findViewById(R.id.tvTripDurationSource);
+            btnMenu = itemView.findViewById(R.id.btnTripCardMenu);
+            mapPreview = itemView.findViewById(R.id.tripHistoryMapPreview);
+        }
+    }
+}
