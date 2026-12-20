@@ -143,6 +143,33 @@ public class VehicleControllerAndRepositoryTest {
     }
 
     @Test
+    public void updateVehicleSync_rejectsNegativeAndNonFiniteOdometersAndPreservesValidUpdates() throws Exception {
+        Vehicle persisted = onDb(() -> controller.registerVehicle(
+                "Toyota", "Corolla", 2023, "Petrol", "ISB-20", "1800cc", "Sedan", 15000.0, null));
+        long id = persisted.getVehicleId();
+
+        double[] invalidOdometers = {
+                Double.NaN,
+                Double.POSITIVE_INFINITY,
+                Double.NEGATIVE_INFINITY,
+                -1.0
+        };
+        for (double badOdo : invalidOdometers) {
+            boolean updated = onDb(() -> RepositoryProvider.get().getVehicles()
+                    .updateVehicleSync(id, "Toyota", "Corolla", 2023, "Petrol", "ISB-20", "1800cc", "Sedan", badOdo, null));
+            assertFalse("updateVehicleSync must reject odometer: " + badOdo, updated);
+            Vehicle check = onDb(() -> controller.getVehicleById(id));
+            assertEquals(15000.0, check.getCurrentOdometerKm(), 0.001);
+        }
+
+        boolean validUpdated = onDb(() -> RepositoryProvider.get().getVehicles()
+                .updateVehicleSync(id, "Toyota", "Corolla", 2023, "Petrol", "ISB-20", "1800cc", "Sedan", 18500.0, null));
+        assertTrue(validUpdated);
+        Vehicle afterValid = onDb(() -> controller.getVehicleById(id));
+        assertEquals(18500.0, afterValid.getCurrentOdometerKm(), 0.001);
+    }
+
+    @Test
     public void vehicleLifecycle_registerEditSelectCorrectOdometerArchiveRestoreAndPermanentDelete() throws Exception {
         // Register two vehicles asynchronously
         AtomicReference<Vehicle> v1Ref = new AtomicReference<>();
