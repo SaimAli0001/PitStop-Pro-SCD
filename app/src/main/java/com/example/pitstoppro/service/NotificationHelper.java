@@ -313,6 +313,11 @@ public final class NotificationHelper {
     public static NotificationPostResult postAutoDrivePromptNotification(
             Context context, long tripId, double provisionalDistanceKm,
             String suggestedVehicleName, int nonArchivedVehicleCount) {
+        if (AppLifecycleQuiesceCoordinator.isQuiescing()) {
+            int notifId = getAutoDrivePromptNotificationId(tripId);
+            return new NotificationPostResult(false, notifId, CHANNEL_AUTO_DRIVE_PROMPT,
+                    false, "quiescing", "lifecycle_quiescing");
+        }
         if (context == null) {
             return dispatchAutoDrivePrompt(
                     tripId, suggestedVehicleName, nonArchivedVehicleCount, false, false, false, 0, null);
@@ -399,6 +404,20 @@ public final class NotificationHelper {
     public static void cancelNotificationById(Context context, int notificationId) {
         if (context == null || notificationId <= 0) return;
         NotificationManagerCompat.from(context).cancel(notificationId);
+    }
+
+    /** Cancels all active tracking, prompt, station, and maintenance notifications safely. */
+    public static void cancelAllAppNotifications(Context context) {
+        if (context == null) return;
+        sLastAutoDrivePromptNotifId = AUTO_DRIVE_PROMPT_NOTIFICATION_BASE_ID;
+        try {
+            NotificationManagerCompat nm = NotificationManagerCompat.from(context);
+            nm.cancelAll();
+            nm.cancel(TRACKING_NOTIFICATION_ID);
+            nm.cancel(STATION_PROMPT_NOTIFICATION_ID);
+        } catch (RuntimeException ignored) {
+            // Notification service may be unavailable or restricted.
+        }
     }
 
     public static String buildStationPromptMessage(String stationName) {
@@ -529,6 +548,10 @@ public final class NotificationHelper {
 
     public static NotificationPostResult postStationPromptNotification(
             Context context, StationLookupProvider.StationInfo station, PendingStationEvent event) {
+        if (AppLifecycleQuiesceCoordinator.isQuiescing()) {
+            return new NotificationPostResult(false, STATION_PROMPT_NOTIFICATION_ID, CHANNEL_STATION_PROMPT,
+                    false, "quiescing", "lifecycle_quiescing");
+        }
         String vehicleName = event != null ? event.vehicleName : "";
         if (context == null || station == null) {
             return dispatchStationPrompt(station, vehicleName, false, false, false, 0, null);
@@ -618,6 +641,7 @@ public final class NotificationHelper {
                                                   List<ReminderEntity> reminders,
                                                   MaintenanceRepository repo) {
         if (context == null || reminders == null || reminders.isEmpty()) return;
+        if (AppLifecycleQuiesceCoordinator.isQuiescing()) return;
         ensureChannels(context);
         if (!hasNotificationPermission(context)) return;
         if (RepositoryProvider.isInitialized() && !RepositoryProvider.get().getSettings().isMaintenanceAlerts()) {
@@ -673,7 +697,7 @@ public final class NotificationHelper {
      * {@link #notifyMaintenanceReminders(Context, List, MaintenanceRepository)}.
      */
     public static void evaluateAndNotifyMaintenance(Context context) {
-        if (context == null) return;
+        if (context == null || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return;
         RepositoryProvider.init(context);
         RepositoryProvider.get().getMaintenance().evaluateDueAlertsSync();
     }

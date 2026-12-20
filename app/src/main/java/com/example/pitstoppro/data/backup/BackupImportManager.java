@@ -31,6 +31,7 @@ import com.example.pitstoppro.data.local.entity.VehicleEntity;
 import com.example.pitstoppro.data.repository.RepositoryProvider;
 import com.example.pitstoppro.data.repository.ResultCallback;
 import com.example.pitstoppro.data.repository.SettingsRepository;
+import com.example.pitstoppro.service.AppLifecycleQuiesceCoordinator;
 import com.example.pitstoppro.utils.ImageLoadUtils;
 import com.example.pitstoppro.utils.MainThreadHelper;
 
@@ -339,6 +340,19 @@ public final class BackupImportManager {
                                                             @Nullable Runnable postInsertHookInTransaction,
                                                             @Nullable Runnable postCommitHook,
                                                             @Nullable Runnable postCleanupHook) {
+        return restoreStagedBackupInternal(
+                context, staged, preDbCommitHook, postInsertHookInTransaction,
+                postCommitHook, postCleanupHook, null);
+    }
+
+    @VisibleForTesting
+    public static RestoreResult restoreStagedBackupInternal(@NonNull Context context,
+                                                            @NonNull StagedBackup staged,
+                                                            @Nullable Runnable preDbCommitHook,
+                                                            @Nullable Runnable postInsertHookInTransaction,
+                                                            @Nullable Runnable postCommitHook,
+                                                            @Nullable Runnable postCleanupHook,
+                                                            @Nullable Runnable finallyCleanupHook) {
         if (!staged.valid || staged.payload == null) {
             cleanupStagedBackup(staged);
             return new RestoreResult(false, 0, 0,
@@ -349,6 +363,7 @@ public final class BackupImportManager {
         }
 
         Context appCtx = context.getApplicationContext();
+        AppLifecycleQuiesceCoordinator.QuiesceToken quiesceToken = null;
         PitStopDatabase db = null;
         File rollbackSnapshotFile = null;
         List<File> newlyCreatedMediaFiles = new ArrayList<>();
@@ -356,6 +371,7 @@ public final class BackupImportManager {
         int committedRecordCount = 0;
         int committedMediaCount = 0;
         try {
+            quiesceToken = AppLifecycleQuiesceCoordinator.beginQuiesce(appCtx, "backup_restore");
             RepositoryProvider.init(appCtx);
             RepositoryProvider rp = RepositoryProvider.get();
             db = rp.getDatabase();
@@ -462,11 +478,29 @@ public final class BackupImportManager {
                     ? ex.getMessage() : "Database restoration failed.";
             return new RestoreResult(false, 0, 0, "Backup restore failed; previous data kept intact. (" + reason + ")");
         } finally {
-            cleanupStagedBackup(staged);
-            if (rollbackSnapshotFile != null) {
-                ImageLoadUtils.deleteFileByPath(rollbackSnapshotFile.getAbsolutePath());
+            try {
+                try {
+                    cleanupStagedBackup(staged);
+                } finally {
+                    try {
+                        if (rollbackSnapshotFile != null) {
+                            ImageLoadUtils.deleteFileByPath(rollbackSnapshotFile.getAbsolutePath());
+                        }
+                    } finally {
+                        if (finallyCleanupHook != null) {
+                            finallyCleanupHook.run();
+                        }
+                    }
+                }
+            } finally {
+                try {
+                    if (quiesceToken != null) {
+                        quiesceToken.close();
+                    }
+                } finally {
+                    RESTORE_IN_PROGRESS.set(false);
+                }
             }
-            RESTORE_IN_PROGRESS.set(false);
         }
     }
 

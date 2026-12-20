@@ -32,15 +32,24 @@ public class ActivityTransitionReceiver extends BroadcastReceiver {
         return sLastTransitionAtMs;
     }
 
+    public static void resetState() {
+        sLastDetectedActivity = AutoDriveDetector.ActivityState.UNKNOWN;
+        sLastTransitionAtMs = 0L;
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         if (context == null || intent == null || !ActivityTransitionResult.hasResult(intent)) {
+            return;
+        }
+        if (!AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) {
             return;
         }
         RepositoryProvider.init(context);
         if (!RepositoryProvider.get().getSettings().isAutoTripTracking()) {
             return;
         }
+        final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
         ActivityTransitionResult result = ActivityTransitionResult.extractResult(intent);
         if (result == null) return;
 
@@ -60,6 +69,9 @@ public class ActivityTransitionReceiver extends BroadcastReceiver {
                 DriveDetectionTimingTracker.logStage("receiver_transition=" + label);
                 final Context appCtx = context.getApplicationContext();
                 PitStopDatabase.DB_EXECUTOR.execute(() -> {
+                    if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                        return;
+                    }
                     VehicleRepository.LightweightVehicleSummary summary =
                             RepositoryProvider.get().getVehicles().getLightweightActiveVehicleSummarySync();
                     if (summary.activeVehicleId <= 0) {

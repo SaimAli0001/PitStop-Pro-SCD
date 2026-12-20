@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
+import androidx.annotation.VisibleForTesting;
 import androidx.core.app.NotificationManagerCompat;
 
 import com.example.pitstoppro.boundary.FuelActivity;
@@ -39,7 +40,14 @@ public class StationPromptActionReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (context == null || intent == null || intent.getAction() == null) return;
+        final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
+        handleIntentForGeneration(context, intent, capturedGen);
+    }
+
+    @VisibleForTesting
+    public static boolean handleIntentForGeneration(Context context, Intent intent, long capturedGen) {
+        if (context == null || intent == null || intent.getAction() == null) return false;
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return false;
         RepositoryProvider.init(context);
 
         String action = intent.getAction();
@@ -53,6 +61,7 @@ public class StationPromptActionReceiver extends BroadcastReceiver {
 
         SettingsRepository settings = RepositoryProvider.get().getSettings();
         PendingStationEvent persisted = settings.getPendingStationEvent();
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return false;
         if (persisted != null) {
             if ((placeId == null || placeId.isEmpty()) && !persisted.placeId.isEmpty()) {
                 placeId = persisted.placeId;
@@ -82,13 +91,15 @@ public class StationPromptActionReceiver extends BroadcastReceiver {
         final long finalTripId = tripId;
         final long finalEventTs = eventTs;
 
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return false;
         NotificationManagerCompat.from(context).cancel(NotificationHelper.STATION_PROMPT_NOTIFICATION_ID);
         AutoDriveDiagnostics.logD(AutoDriveDiagnostics.TAG_NOTIFICATION,
                 "stationAction=" + action + " placeId=" + (placeId != null ? placeId : "none"));
 
-        routeAction(action, placeId, stationName, vehicleId, new ActionHandler() {
+        return routeAction(action, placeId, stationName, vehicleId, new ActionHandler() {
             @Override
             public void onYesRefuelled(String pid, String name, long vehId) {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 if (pid != null && !pid.isEmpty()) {
                     settings.snoozeStationPrompt(pid, StationDwellDetector.COOLDOWN_MILLIS);
                 }
@@ -116,11 +127,13 @@ public class StationPromptActionReceiver extends BroadcastReceiver {
                 if (finalEventTs > 0) {
                     fuelIntent.putExtra(EXTRA_EVENT_TIMESTAMP, finalEventTs);
                 }
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 context.startActivity(fuelIntent);
             }
 
             @Override
             public void onNoDeclined(String pid) {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 if (pid != null && !pid.isEmpty()) {
                     settings.snoozeStationPrompt(pid, StationDwellDetector.COOLDOWN_MILLIS);
                 }
@@ -129,6 +142,7 @@ public class StationPromptActionReceiver extends BroadcastReceiver {
 
             @Override
             public void onLaterSnoozed(String pid) {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 if (pid != null && !pid.isEmpty()) {
                     settings.snoozeStationPrompt(pid, StationDwellDetector.SNOOZE_MILLIS);
                 }

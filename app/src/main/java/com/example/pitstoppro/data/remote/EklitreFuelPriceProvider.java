@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.example.pitstoppro.data.repository.ResultCallback;
+import com.example.pitstoppro.service.AppLifecycleQuiesceCoordinator;
 import com.example.pitstoppro.utils.MainThreadHelper;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -41,8 +42,8 @@ public class EklitreFuelPriceProvider implements FuelPriceProvider {
     private final LongSupplier clock;
     private final ExecutorService networkExecutor;
 
-    private int consecutiveFailures = 0;
-    private long nextRetryAllowedAtMs = 0L;
+    private volatile int consecutiveFailures = 0;
+    private volatile long nextRetryAllowedAtMs = 0L;
 
     public EklitreFuelPriceProvider(@NonNull Context context) {
         this(createDefaultApiService(BASE_URL),
@@ -88,7 +89,15 @@ public class EklitreFuelPriceProvider implements FuelPriceProvider {
     }
 
     @Override
+    public void clearCache() {
+        consecutiveFailures = 0;
+        nextRetryAllowedAtMs = 0L;
+        cache.clear();
+    }
+
+    @Override
     public synchronized FuelPriceQuote getLatestPriceSync(String rawFuelType, boolean forceRefresh) {
+        long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
         long nowMs = clock.getAsLong();
         FuelPriceProductType productType = FuelPriceProductType.fromFuelType(rawFuelType);
         if (!productType.isSupported()) {
@@ -134,7 +143,9 @@ public class EklitreFuelPriceProvider implements FuelPriceProvider {
             nextRetryAllowedAtMs = 0L;
 
             if (parsed.hasValidPriceFor(productType)) {
-                cache.saveSnapshot(parsed);
+                if (AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                    cache.saveSnapshot(parsed);
+                }
                 return parsed.toQuote(productType, false, false);
             }
 

@@ -37,7 +37,9 @@ public class AutoTripPromptReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
         if (context == null || intent == null || intent.getAction() == null) return;
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
         RepositoryProvider.init(context);
 
         long tripId = intent.getLongExtra(EXTRA_TRIP_ID, -1L);
@@ -57,19 +59,26 @@ public class AutoTripPromptReceiver extends BroadcastReceiver {
                 final PendingResult asyncResult = goAsync();
                 PitStopDatabase.DB_EXECUTOR.execute(() -> {
                     try {
+                        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                            return;
+                        }
                         VehicleRepository vehRepo = RepositoryProvider.get().getVehicles();
                         List<Vehicle> activeGarage = vehRepo.getGarageVehiclesSync();
                         VehicleAssociationPolicy.VehicleSelectionMode mode =
                                 VehicleAssociationPolicy.resolveSelectionMode(activeGarage.size());
 
                         if (mode == VehicleAssociationPolicy.VehicleSelectionMode.ZERO_VEHICLES) {
-                            MainThreadHelper.post(() -> Toast.makeText(
-                                    context.getApplicationContext(),
-                                    "Please add a vehicle first before confirming a trip",
-                                    Toast.LENGTH_LONG).show());
+                            MainThreadHelper.post(() -> {
+                                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
+                                Toast.makeText(
+                                        context.getApplicationContext(),
+                                        "Please add a vehicle first before confirming a trip",
+                                        Toast.LENGTH_LONG).show();
+                            });
                             return;
                         }
                         if (mode == VehicleAssociationPolicy.VehicleSelectionMode.MULTIPLE_VEHICLES) {
+                            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                             // Never confirm without explicit vehicle selection when multiple vehicles exist.
                             Intent chooseIntent = new Intent(context, AutoTripVehicleConfirmationActivity.class);
                             chooseIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -84,6 +93,7 @@ public class AutoTripPromptReceiver extends BroadcastReceiver {
                         VehicleAssociationPolicy.VehicleResolutionResult origRes = trip != null
                                 ? vehRepo.resolveVehicleExplicitlySync(trip.getVehicleId())
                                 : VehicleAssociationPolicy.VehicleResolutionResult.notFound(-1L);
+                        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                         if (!VehicleAssociationPolicy.shouldBypassVehicleChooser(activeGarage.size(), origRes.status)) {
                             Intent chooseIntent = new Intent(context, AutoTripVehicleConfirmationActivity.class);
                             chooseIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -93,6 +103,7 @@ public class AutoTripPromptReceiver extends BroadcastReceiver {
                             return;
                         }
 
+                        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                         long singleVehicleId = activeGarage.get(0).getVehicleId();
                         if (TripTrackingService.isMonitoringOrTracking()) {
                             TripTrackingService.confirmCandidateWithVehicle(context, id, singleVehicleId);
@@ -108,17 +119,21 @@ public class AutoTripPromptReceiver extends BroadcastReceiver {
 
             @Override
             public void onReject(long id) {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 if (TripTrackingService.isMonitoringOrTracking()) {
                     TripTrackingService.sendCandidateDecision(
                             context, TripTrackingService.ACTION_REJECT_CANDIDATE, id);
                 } else {
-                    PitStopDatabase.DB_EXECUTOR.execute(() ->
-                            RepositoryProvider.get().getTrips().discardCandidateTripSync(id));
+                    PitStopDatabase.DB_EXECUTOR.execute(() -> {
+                        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
+                        RepositoryProvider.get().getTrips().discardCandidateTripSync(id);
+                    });
                 }
             }
 
             @Override
             public void onDefer(long id) {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 if (TripTrackingService.isMonitoringOrTracking()) {
                     TripTrackingService.sendCandidateDecision(
                             context, TripTrackingService.ACTION_DEFER_CANDIDATE, id);
