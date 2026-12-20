@@ -356,6 +356,7 @@ public class VehicleRepository {
     public boolean updateVehicleSync(long vehicleId, String make, String model, int year, String fuelType,
                                      String regNo, String engine, String bodyStyle,
                                      double newOdo, String stagedPhotoPath) {
+        if (!Double.isFinite(newOdo) || newOdo < 0) return false;
         VehicleEntity e = vehicleDao.getActiveGarageVehicleByIdSync(vehicleId);
         if (e == null) return false;
         long now = System.currentTimeMillis();
