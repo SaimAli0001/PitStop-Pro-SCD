@@ -6,7 +6,7 @@ Five critical application methods enforce explicit runtime contracts — precond
 
 ## 1. `FuelController.requireValidFuelEntry(...)`
 
-**Source:** `app/src/main/java/com/example/pitstoppro/control/FuelController.java`  
+**Source:** `app/src/main/java/com/example/pitstoppro/control/FuelController.java`
 **Compatibility wrapper:** `validateAgainstSummary(...)` catches `ValidationException` and returns its message string (or `null` when valid) so existing UI callers keep working unchanged.
 
 - **Preconditions:**
@@ -46,7 +46,7 @@ Five critical application methods enforce explicit runtime contracts — precond
 
 ## 3. `OdometerRecalculationEngine.recalculateOrThrow(...)`
 
-**Source:** `app/src/main/java/com/example/pitstoppro/control/OdometerRecalculationEngine.java`  
+**Source:** `app/src/main/java/com/example/pitstoppro/control/OdometerRecalculationEngine.java`
 **Compatibility wrapper:** `recalculate(...)` catches `ValidationException` and returns `RecalculationResult.unsafe(ex.getMessage())`.
 
 - **Preconditions:**
@@ -86,7 +86,7 @@ Five critical application methods enforce explicit runtime contracts — precond
 
 ## 5. `CsvRecordCodec` Streaming Writers & Parsers
 
-**Source:** `app/src/main/java/com/example/pitstoppro/data/backup/CsvRecordCodec.java`  
+**Source:** `app/src/main/java/com/example/pitstoppro/data/backup/CsvRecordCodec.java`
 **Format scope:** Export-only spreadsheet ledger format in Settings (SAF `CreateDocument("text/csv")`). Not a lossless replacement for JSON ZIP backup: Fuel CSV omits `dateLabel` (reconstructed as ISO date on parse), `stationId`, `receiptId`, and `receiptUri`; Expense CSV omits `receiptId`, `receiptUri`, and `Expense` subtype identity (`FuelRecord` / `ServiceRecord`, parsed as `GeneralExpense`). CSV import into Room is intentionally omitted; the validated parser is retained as codec functionality.
 
 - **Preconditions:**
