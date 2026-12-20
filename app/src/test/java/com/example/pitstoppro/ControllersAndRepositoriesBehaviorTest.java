@@ -48,6 +48,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -386,7 +387,8 @@ public class ControllersAndRepositoriesBehaviorTest {
     public void aiAdvisor_staleLifecycleGeneration_dropsPersistenceAndCallback() throws Exception {
         Vehicle v = onDb(() -> RepositoryProvider.get().getVehicles().registerVehicleSync(
                 "Honda", "City", 2023, "Petrol", "LHR-7", "1500cc", "Sedan", 8000.0, null));
-        AtomicBoolean networkCalled = new AtomicBoolean(false);
+        CountDownLatch enteredNetworkCall = new CountDownLatch(1);
+        AtomicReference<Thread> workerThread = new AtomicReference<>();
         AiApiClient.setServiceForTesting(new AiApiService() {
             @Override
             public Call<AiDiagnoseResponseDto.HealthResponseDto> getHealth() {
@@ -396,11 +398,12 @@ public class ControllersAndRepositoriesBehaviorTest {
             @Override
             public Call<AiDiagnoseResponseDto> diagnose(AiDiagnoseRequestDto request) {
                 return new FakeCall<>(() -> {
-                    networkCalled.set(true);
+                    workerThread.set(Thread.currentThread());
                     // Simulate Clear Data / Restore quiesce cycle while network call is in flight
                     AppLifecycleQuiesceCoordinator.QuiesceToken token =
                             AppLifecycleQuiesceCoordinator.beginQuiesce(null, "test-stale-ai");
                     token.close();
+                    enteredNetworkCall.countDown();
                     return Response.success(successDiagnose("Stale answer", "COMPLETED", "cohere"));
                 });
             }
@@ -410,14 +413,21 @@ public class ControllersAndRepositoriesBehaviorTest {
         AtomicReference<AIAdvisorController.DiagnoseTurnResult> cbRef = new AtomicReference<>();
         ai.sendDiagnosticQuestionAsync("Why rattling?", cbRef::set);
 
+        assertTrue(enteredNetworkCall.await(5, TimeUnit.SECONDS));
+        Thread worker = workerThread.get();
+        assertNotNull(worker);
         long deadline = System.currentTimeMillis() + 5_000L;
-        while (!networkCalled.get() && System.currentTimeMillis() < deadline) {
-            Thread.sleep(10L);
+        while (System.currentTimeMillis() < deadline) {
+            Thread.State state = worker.getState();
+            if (state == Thread.State.TIMED_WAITING
+                    || state == Thread.State.WAITING
+                    || state == Thread.State.TERMINATED) {
+                break;
+            }
+            Thread.yield();
         }
-        Thread.sleep(100L);
         ShadowLooper.idleMainLooper();
 
-        assertTrue(networkCalled.get());
         assertNull(cbRef.get());
         assertEquals(0, onDb(() -> RepositoryProvider.get().getDiagnostics()
                 .getSessionsForVehicleSync(v.getVehicleId())).size());
@@ -488,7 +498,7 @@ public class ControllersAndRepositoriesBehaviorTest {
         assertNotNull(dc.getActiveVehicle());
         assertFalse(dc.getAllVehicles().isEmpty());
         assertNotNull(dc.getRecentActivity(mv.getVehicleId()));
-        dc.getNextMaintenanceHighlight(mv.getVehicleId());
+        assertNull(dc.getNextMaintenanceHighlight(mv.getVehicleId()));
     }
 
     // -------------------------------------------------------------------------

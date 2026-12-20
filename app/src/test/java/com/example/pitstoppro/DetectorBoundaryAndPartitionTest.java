@@ -7,9 +7,6 @@ import com.example.pitstoppro.service.StationLookupProvider;
 
 import org.junit.Test;
 
-import java.util.Collections;
-import java.util.List;
-
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -322,12 +319,13 @@ public class DetectorBoundaryAndPartitionTest {
         // Exactly at proximity (75.0m) starts dwell
         StationLookupProvider nearProvider = fixedProvider(near);
         assertNull(d.evaluateFix(31.47, 74.40, 0.0, 10f, 10_000L, nearProvider).triggeredStation);
-        // Sample 2 at 4,999ms (< 5,000ms) -> still dwelling
-        StationDwellDetector.EvaluationResult s2 = d.evaluateFix(31.47, 74.40, 0.0, 10f, 14_999L, nearProvider);
+        // Sample 2 at 2,500ms, sample 3 at 4,999ms (< 5,000ms) -> still dwelling
+        StationDwellDetector.EvaluationResult s2 = d.evaluateFix(31.47, 74.40, 0.0, 10f, 12_500L, nearProvider);
         assertNull(s2.triggeredStation);
         assertEquals(2, s2.validDwellSamples);
-        // Sample 3 at 4,999ms (< 5,000ms) -> still dwelling
-        assertNull(d.evaluateFix(31.47, 74.40, 0.0, 10f, 14_999L, nearProvider).triggeredStation);
+        StationDwellDetector.EvaluationResult s3 = d.evaluateFix(31.47, 74.40, 0.0, 10f, 14_999L, nearProvider);
+        assertNull(s3.triggeredStation);
+        assertEquals(3, s3.validDwellSamples);
 
         // Drift > 20m re-anchors dwell back to sample 1 (~30m north)
         StationDwellDetector.EvaluationResult reanchor = d.evaluateFix(31.47030, 74.40, 0.0, 10f, 16_000L, nearProvider);
