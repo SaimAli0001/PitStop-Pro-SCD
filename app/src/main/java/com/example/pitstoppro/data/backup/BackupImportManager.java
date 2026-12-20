@@ -31,9 +31,11 @@ import com.example.pitstoppro.data.local.entity.VehicleEntity;
 import com.example.pitstoppro.data.repository.RepositoryProvider;
 import com.example.pitstoppro.data.repository.ResultCallback;
 import com.example.pitstoppro.data.repository.SettingsRepository;
+import com.example.pitstoppro.exception.BackupPersistenceException;
 import com.example.pitstoppro.service.AppLifecycleQuiesceCoordinator;
 import com.example.pitstoppro.utils.ImageLoadUtils;
 import com.example.pitstoppro.utils.MainThreadHelper;
+import com.example.pitstoppro.utils.PitStopLogger;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
@@ -345,6 +347,20 @@ public final class BackupImportManager {
                 postCommitHook, postCleanupHook, null);
     }
 
+    /**
+     * Restores a previously staged backup archive into Room and permanent app-private media directories.
+     *
+     * <p><strong>Contract:</strong></p>
+     * <ul>
+     *   <li><strong>Preconditions:</strong> {@code context} and {@code staged} are non-null; {@code staged.valid}
+     *       and {@code staged.payload != null} for restoration to proceed; no other restore is active.</li>
+     *   <li><strong>Postconditions:</strong> On success, Room tables contain the restored payload atomically,
+     *       restored user preferences are applied, obsolete unreferenced media are cleaned only when DB
+     *       reference lookup succeeds, and both {@code quiesceToken} and {@code RESTORE_IN_PROGRESS} are released.</li>
+     *   <li><strong>Invariants:</strong> Background tracking/receivers/workers are quiesced before DB replacement;
+     *       committed media files referenced by DB rows are never deleted on post-commit failure.</li>
+     * </ul>
+     */
     @VisibleForTesting
     public static RestoreResult restoreStagedBackupInternal(@NonNull Context context,
                                                             @NonNull StagedBackup staged,
@@ -372,6 +388,7 @@ public final class BackupImportManager {
         int committedMediaCount = 0;
         try {
             quiesceToken = AppLifecycleQuiesceCoordinator.beginQuiesce(appCtx, "backup_restore");
+            PitStopLogger.info("PitStopBackup", "Starting backup restore (scope=" + staged.payload.exportScope + ")");
             RepositoryProvider.init(appCtx);
             RepositoryProvider rp = RepositoryProvider.get();
             db = rp.getDatabase();
@@ -389,7 +406,9 @@ public final class BackupImportManager {
                 BackupExportManager.ExportResult snapRes =
                         BackupExportManager.writePayloadToZipStream(preRestoreSnapshot, fos);
                 if (!snapRes.success) {
-                    return new RestoreResult(false, 0, 0,
+                    throw new BackupPersistenceException(
+                            BackupPersistenceException.Phase.PRE_RESTORE_SNAPSHOT,
+                            false,
                             "Unable to create pre-restore safety snapshot: " + snapRes.errorMessage);
                 }
             }
@@ -432,6 +451,9 @@ public final class BackupImportManager {
             dbCommitted = true;
             committedRecordCount = restorePayload.totalRecordCount();
             committedMediaCount = restoredPhotoPaths.size() + restoredReceiptPaths.size();
+            PitStopLogger.info("PitStopBackup",
+                    "Backup DB transaction committed (records=" + committedRecordCount
+                            + ", media=" + committedMediaCount + ")");
 
             // 5. Commit succeeded: apply restored user preferences & clean up old obsolete media/temp files.
             // Post-commit failures MUST NOT delete newlyCreatedMediaFiles because committed DB rows reference them.
@@ -441,6 +463,7 @@ public final class BackupImportManager {
                     postCommitHook.run();
                 }
             } catch (Exception postEx) {
+                PitStopLogger.error("PitStopBackup", "Post-commit restore finalization failed", postEx);
                 String reason = postEx.getMessage() != null && !postEx.getMessage().trim().isEmpty()
                         ? postEx.getMessage() : "Post-restore finalization failed.";
                 return new RestoreResult(
@@ -464,6 +487,7 @@ public final class BackupImportManager {
             return new RestoreResult(true, committedRecordCount, committedMediaCount, "");
         } catch (Exception ex) {
             if (dbCommitted) {
+                PitStopLogger.error("PitStopBackup", "Backup restore committed but post-restore processing failed", ex);
                 String reason = ex.getMessage() != null && !ex.getMessage().trim().isEmpty()
                         ? ex.getMessage() : "Post-restore processing or cleanup failed.";
                 return new RestoreResult(
@@ -472,6 +496,12 @@ public final class BackupImportManager {
                         committedMediaCount,
                         "Database restoration was committed, but post-restore processing or cleanup failed. (" + reason + ")");
             }
+            if (ex instanceof BackupPersistenceException
+                    && ((BackupPersistenceException) ex).getPhase() == BackupPersistenceException.Phase.PRE_RESTORE_SNAPSHOT) {
+                PitStopLogger.error("PitStopBackup", ex.getMessage(), ex);
+                return new RestoreResult(false, 0, 0, ex.getMessage());
+            }
+            PitStopLogger.error("PitStopBackup", "Pre-commit backup restore failed; previous data preserved", ex);
             Set<String> committedMediaPaths = safeCollectCommittedMediaPaths(db);
             deleteUnreferencedMediaFiles(newlyCreatedMediaFiles, committedMediaPaths, null);
             String reason = ex.getMessage() != null && !ex.getMessage().trim().isEmpty()
@@ -985,8 +1015,9 @@ public final class BackupImportManager {
             }
             try {
                 ImageLoadUtils.deleteFileByPath(candidate.getAbsolutePath());
-            } catch (Exception ignored) {
-                // Best-effort cleanup; never fail a completed restore or mask a primary error.
+            } catch (Exception ex) {
+                PitStopLogger.warn("PitStopBackup",
+                        "Best-effort media cleanup failed for " + candidate.getName(), ex);
             }
         }
     }

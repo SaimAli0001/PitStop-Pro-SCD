@@ -1,6 +1,6 @@
 package com.example.pitstoppro.control;
 
-import android.util.Log;
+import com.example.pitstoppro.utils.PitStopLogger;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -257,20 +257,14 @@ public final class AutoDriveDiagnostics {
     }
 
     public static void logD(String tag, String msg) {
-        try {
-            Log.d(tag, msg);
-        } catch (Throwable ignored) {}
+        PitStopLogger.debug(tag, msg);
     }
 
     public static void logW(String tag, String msg) {
-        try {
-            Log.w(tag, msg);
-        } catch (Throwable ignored) {}
+        PitStopLogger.warn(tag, msg);
     }
 
     public static void logE(String tag, String msg) {
-        try {
-            Log.e(tag, msg);
-        } catch (Throwable ignored) {}
+        PitStopLogger.error(tag, msg);
     }
 }

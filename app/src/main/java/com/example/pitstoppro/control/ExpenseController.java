@@ -11,11 +11,13 @@ import com.example.pitstoppro.entity.MonthlySpendingPoint;
 import com.example.pitstoppro.entity.ReceiptData;
 import com.example.pitstoppro.entity.Vehicle;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** Orchestrates expense aggregation, search/category filtering, monthly totals, and saving general expenses. */
 public class ExpenseController {
@@ -29,13 +31,10 @@ public class ExpenseController {
         if (categoryFilter == null || "All".equalsIgnoreCase(categoryFilter)) {
             return all;
         }
-        List<Expense> filtered = new ArrayList<>();
-        for (Expense e : all) {
-            if (categoryFilter.equalsIgnoreCase(e.getCategory())) {
-                filtered.add(e);
-            }
-        }
-        return filtered;
+        return all.stream()
+                .filter(Objects::nonNull)
+                .filter(e -> categoryFilter.equalsIgnoreCase(e.getCategory()))
+                .collect(Collectors.toList());
     }
 
     public double sumByCategory(long vehicleId, String category) {
@@ -43,13 +42,29 @@ public class ExpenseController {
             Double val = RepositoryProvider.get().getExpenses().getCategoryTotalsSync(vehicleId).get(category);
             return val != null ? val : 0.0;
         }
-        double sum = 0.0;
-        for (Expense e : fallbackRepo.getExpensesForVehicle(vehicleId)) {
-            if (category.equalsIgnoreCase(e.getCategory())) {
-                sum += e.getAmountPKR().doubleValue();
-            }
+        if (category == null) return 0.0;
+        return fallbackRepo.getExpensesForVehicle(vehicleId).stream()
+                .filter(Objects::nonNull)
+                .filter(e -> category.equalsIgnoreCase(e.getCategory()) && e.getAmountPKR() != null)
+                .mapToDouble(e -> e.getAmountPKR().doubleValue())
+                .sum();
+    }
+
+    /**
+     * Groups and sums expenses by category in deterministic insertion order while ignoring null
+     * entries or missing amounts.
+     */
+    public static Map<String, Double> aggregateTotalsByCategory(List<Expense> expenses) {
+        if (expenses == null || expenses.isEmpty()) {
+            return Collections.emptyMap();
         }
-        return sum;
+        return expenses.stream()
+                .filter(Objects::nonNull)
+                .filter(e -> e.getCategory() != null && !e.getCategory().trim().isEmpty() && e.getAmountPKR() != null)
+                .collect(Collectors.groupingBy(
+                        e -> e.getCategory().trim(),
+                        LinkedHashMap::new,
+                        Collectors.summingDouble(e -> e.getAmountPKR().doubleValue())));
     }
 
     public void getExpensesTabBundleAsync(String categoryFilter, String searchQuery,

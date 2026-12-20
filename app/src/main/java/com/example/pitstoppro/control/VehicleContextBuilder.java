@@ -8,6 +8,8 @@ import com.example.pitstoppro.entity.Vehicle;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Pure-Java builder converting active vehicle telemetry into sanitized AI backend context.
@@ -58,33 +60,23 @@ public final class VehicleContextBuilder {
 
     private static String summarizeMaintenance(List<MaintenanceItem> items) {
         if (items == null || items.isEmpty()) return "No maintenance items configured.";
-        StringBuilder sb = new StringBuilder();
-        int limit = Math.min(items.size(), 6);
-        for (int i = 0; i < limit; i++) {
-            MaintenanceItem m = items.get(i);
-            if (m == null) continue;
-            if (sb.length() > 0) sb.append("; ");
-            sb.append(m.getComponentName()).append(": ").append(m.getStatus().name());
-            if (m.getIntervalKm() > 0) {
-                sb.append(" (due ").append(Math.round(m.getDueAtOdometerKm())).append(" km)");
-            }
-        }
-        String res = sb.toString();
+        String res = items.stream()
+                .filter(Objects::nonNull)
+                .limit(6)
+                .map(m -> m.getComponentName() + ": " + m.getStatus().name()
+                        + (m.getIntervalKm() > 0 ? " (due " + Math.round(m.getDueAtOdometerKm()) + " km)" : ""))
+                .collect(Collectors.joining("; "));
         return res.length() > 580 ? res.substring(0, 580) : res;
     }
 
     private static String summarizeFuel(List<FuelRecord> records) {
         if (records == null || records.isEmpty()) return "No fuel fill-ups recorded.";
-        StringBuilder sb = new StringBuilder();
-        int limit = Math.min(records.size(), 3);
-        for (int i = 0; i < limit; i++) {
-            FuelRecord f = records.get(i);
-            if (f == null) continue;
-            if (sb.length() > 0) sb.append("; ");
-            sb.append(String.format(Locale.US, "%.1fL @ %.0f km (%s)",
-                    f.getLitres(), f.getOdometerKm(), f.isFullTank() ? "Full" : "Partial"));
-        }
-        String res = sb.toString();
+        String res = records.stream()
+                .filter(Objects::nonNull)
+                .limit(3)
+                .map(f -> String.format(Locale.US, "%.1fL @ %.0f km (%s)",
+                        f.getLitres(), f.getOdometerKm(), f.isFullTank() ? "Full" : "Partial"))
+                .collect(Collectors.joining("; "));
         return res.length() > 580 ? res.substring(0, 580) : res;
     }
 

@@ -38,7 +38,9 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Room-backed repository owning active and archived Vehicle persistence,
@@ -119,13 +121,10 @@ public class VehicleRepository {
         v.setTrackedDistanceKm(tripDao.getTotalCompletedDistanceForVehicleSync(e.vehicleId));
 
         List<FuelRecordWithExpense> joinedFuel = fuelDao.getFuelWithExpenseForVehicleSync(e.vehicleId);
-        List<FuelRecord> domainFuel = new ArrayList<>();
-        for (FuelRecordWithExpense row : joinedFuel) {
-            FuelRecord mapped = EntityMapper.toDomain(row);
-            if (mapped != null) {
-                domainFuel.add(mapped);
-            }
-        }
+        List<FuelRecord> domainFuel = joinedFuel.stream()
+                .map(EntityMapper::toDomain)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
         FuelTotals totals = computeFuelTotals(domainFuel, LocalDateTime.now());
         FuelEconomySummary summary = FuelEconomyCalculator.recalculateForVehicle(domainFuel);
         v.setTotalFuelLitres(totals.totalLitres);

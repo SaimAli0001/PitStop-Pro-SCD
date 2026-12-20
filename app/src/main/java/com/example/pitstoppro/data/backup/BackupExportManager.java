@@ -20,7 +20,9 @@ import com.example.pitstoppro.data.local.entity.VehicleEntity;
 import com.example.pitstoppro.data.repository.RepositoryProvider;
 import com.example.pitstoppro.data.repository.ResultCallback;
 import com.example.pitstoppro.data.repository.SettingsRepository;
+import com.example.pitstoppro.exception.BackupPersistenceException;
 import com.example.pitstoppro.utils.MainThreadHelper;
+import com.example.pitstoppro.utils.PitStopLogger;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
@@ -105,6 +107,7 @@ public final class BackupExportManager {
                 BackupPayload payload = buildFullBackupPayloadSync(appCtx);
                 res = writePayloadZip(appCtx, payload, destinationUri);
             } catch (Exception ex) {
+                PitStopLogger.error("PitStopBackup", "Full backup export failed", ex);
                 res = new ExportResult(false, 0, 0, ex.getMessage() != null ? ex.getMessage() : "Export failed");
             }
             ExportResult finalRes = res;
@@ -124,6 +127,7 @@ public final class BackupExportManager {
                 BackupPayload payload = buildVehicleBackupPayloadSync(appCtx, vehicleId);
                 res = writePayloadZip(appCtx, payload, destinationUri);
             } catch (Exception ex) {
+                PitStopLogger.error("PitStopBackup", "Vehicle backup export failed for vehicleId=" + vehicleId, ex);
                 res = new ExportResult(false, 0, 0, ex.getMessage() != null ? ex.getMessage() : "Vehicle export failed");
             }
             ExportResult finalRes = res;
@@ -198,15 +202,72 @@ public final class BackupExportManager {
         return GSON.toJson(payload);
     }
 
-    public static boolean validateBackupJson(String json) {
-        if (json == null || json.trim().isEmpty()) return false;
+    /**
+     * Serializes a backup payload to JSON while enforcing non-null preconditions.
+     *
+     * @throws BackupPersistenceException if {@code payload} is null or serialization fails.
+     */
+    public static String serializePayloadOrThrow(BackupPayload payload) {
+        if (payload == null) {
+            throw new BackupPersistenceException(
+                    BackupPersistenceException.Phase.EXPORT, false, "Backup payload must not be null.");
+        }
         try {
-            BackupPayload parsed = GSON.fromJson(json, BackupPayload.class);
-            if (parsed == null) return false;
-            if (parsed.schemaVersion < 1) return false;
-            if (parsed.exportedAtUtc == null || parsed.exportedAtUtc.trim().isEmpty()) return false;
-            return parsed.vehicles != null && parsed.expenses != null && parsed.trips != null;
+            return GSON.toJson(payload);
+        } catch (RuntimeException ex) {
+            throw new BackupPersistenceException(
+                    BackupPersistenceException.Phase.EXPORT, false,
+                    "Failed to serialize backup payload to JSON.", ex);
+        }
+    }
+
+    /**
+     * Parses and validates backup JSON metadata.
+     *
+     * @throws BackupPersistenceException with {@link BackupPersistenceException.Phase#STAGE_VALIDATION}
+     *         if the JSON is blank, syntactically invalid, or missing required fields.
+     */
+    public static BackupPayload parseBackupJsonOrThrow(String json) {
+        if (json == null || json.trim().isEmpty()) {
+            throw new BackupPersistenceException(
+                    BackupPersistenceException.Phase.STAGE_VALIDATION, false, "Backup JSON is empty.");
+        }
+        final BackupPayload parsed;
+        try {
+            parsed = GSON.fromJson(json, BackupPayload.class);
         } catch (JsonSyntaxException ex) {
+            throw new BackupPersistenceException(
+                    BackupPersistenceException.Phase.STAGE_VALIDATION, false,
+                    "Malformed backup JSON syntax.", ex);
+        }
+        if (parsed == null) {
+            throw new BackupPersistenceException(
+                    BackupPersistenceException.Phase.STAGE_VALIDATION, false, "Backup JSON parsed to null.");
+        }
+        if (parsed.schemaVersion < 1) {
+            throw new BackupPersistenceException(
+                    BackupPersistenceException.Phase.STAGE_VALIDATION, false,
+                    "Unsupported backup schema version: " + parsed.schemaVersion);
+        }
+        if (parsed.exportedAtUtc == null || parsed.exportedAtUtc.trim().isEmpty()) {
+            throw new BackupPersistenceException(
+                    BackupPersistenceException.Phase.STAGE_VALIDATION, false,
+                    "Backup JSON is missing exportedAtUtc.");
+        }
+        if (parsed.vehicles == null || parsed.expenses == null || parsed.trips == null) {
+            throw new BackupPersistenceException(
+                    BackupPersistenceException.Phase.STAGE_VALIDATION, false,
+                    "Backup JSON is missing required core collections.");
+        }
+        return parsed;
+    }
+
+    public static boolean validateBackupJson(String json) {
+        try {
+            parseBackupJsonOrThrow(json);
+            return true;
+        } catch (BackupPersistenceException ex) {
+            PitStopLogger.warn("PitStopBackup", "Backup JSON validation rejected: " + ex.getMessage(), ex);
             return false;
         }
     }
@@ -227,9 +288,10 @@ public final class BackupExportManager {
     /** Writes backup.json and referenced vehicle/receipt images to the provided ZIP output stream. */
     public static ExportResult writePayloadToZipStream(BackupPayload payload, OutputStream rawOut) throws IOException {
         if (payload == null || rawOut == null) {
+            PitStopLogger.warn("PitStopBackup", "Skipping backup ZIP export due to null payload or output stream");
             return new ExportResult(false, 0, 0, "Invalid backup payload or output stream.");
         }
-        String json = serializePayload(payload);
+        String json = serializePayloadOrThrow(payload);
         int mediaCount = 0;
         try (ZipOutputStream zos = new ZipOutputStream(rawOut)) {
             ZipEntry jsonEntry = new ZipEntry("backup.json");

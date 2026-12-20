@@ -35,6 +35,7 @@ import com.example.pitstoppro.entity.Vehicle;
 import com.example.pitstoppro.service.NotificationHelper;
 import com.example.pitstoppro.service.TripTrackingService;
 import com.example.pitstoppro.utils.Constants;
+import com.example.pitstoppro.utils.PitStopLogger;
 import com.example.pitstoppro.utils.FormatUtils;
 import com.example.pitstoppro.utils.TripSourceFormatter;
 
@@ -423,7 +424,9 @@ public class TripsFragment extends Fragment {
                     try {
                         String mStr = etDuration.getText().toString().trim();
                         if (!mStr.isEmpty()) mins = Math.max(1L, Long.parseLong(mStr));
-                    } catch (NumberFormatException ignored) {}
+                    } catch (NumberFormatException ex) {
+                        PitStopLogger.warn("PitStopTrips", "Invalid manual trip duration input; defaulting to 15 minutes", ex);
+                    }
 
                     tripController.addManualTripAsync(
                             activeVehicle.getVehicleId(),

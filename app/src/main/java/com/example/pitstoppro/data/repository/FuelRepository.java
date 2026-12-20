@@ -32,6 +32,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Room-backed repository owning fuel records and linked 1:1 ExpenseEntity persistence.
@@ -58,11 +60,10 @@ public class FuelRepository {
 
     public List<FuelRecord> getFuelHistorySync(long vehicleId) {
         List<FuelRecordWithExpense> joined = fuelDao.getFuelWithExpenseForVehicleSync(vehicleId);
-        List<FuelRecord> records = new ArrayList<>();
-        for (FuelRecordWithExpense row : joined) {
-            FuelRecord mapped = EntityMapper.toDomain(row);
-            if (mapped != null) records.add(mapped);
-        }
+        List<FuelRecord> records = joined.stream()
+                .map(EntityMapper::toDomain)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
         FuelEconomyCalculator.recalculateForVehicle(records);
         return records;
     }
@@ -285,11 +286,10 @@ public class FuelRepository {
 
     public FuelEconomySummary recalculateAndPersistCyclesSync(long vehicleId) {
         List<FuelRecordWithExpense> joined = fuelDao.getFuelWithExpenseForVehicleSync(vehicleId);
-        List<FuelRecord> domain = new ArrayList<>();
-        for (FuelRecordWithExpense row : joined) {
-            FuelRecord mapped = EntityMapper.toDomain(row);
-            if (mapped != null) domain.add(mapped);
-        }
+        List<FuelRecord> domain = joined.stream()
+                .map(EntityMapper::toDomain)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
         FuelEconomySummary summary = FuelEconomyCalculator.recalculateForVehicle(domain);
         for (FuelRecord r : domain) {
             fuelDao.updateCycleEconomy(r.getExpenseId(), r.getCycleEconomyKmL());

@@ -192,6 +192,70 @@ public class SettingsController {
         }
     }
 
+    public static final class CsvExportSummary {
+        public final boolean success;
+        public final int rowCount;
+        public final boolean emptyDataset;
+        public final String errorMessage;
+
+        public CsvExportSummary(boolean success, int rowCount, boolean emptyDataset, String errorMessage) {
+            this.success = success;
+            this.rowCount = rowCount;
+            this.emptyDataset = emptyDataset;
+            this.errorMessage = errorMessage != null ? errorMessage : "";
+        }
+    }
+
+    public void exportActiveVehicleFuelCsvAsync(Context context, Uri destinationUri, ResultCallback<CsvExportSummary> callback) {
+        ensureInitialized(context);
+        if (!RepositoryProvider.isInitialized()) {
+            if (callback != null) callback.onResult(new CsvExportSummary(false, 0, false, "Storage not initialized"));
+            return;
+        }
+        RepositoryProvider.get().getAppData().exportActiveVehicleFuelCsvToUriAsync(destinationUri, res -> {
+            if (callback == null) return;
+            if (res == null) {
+                callback.onResult(new CsvExportSummary(false, 0, false, "Fuel CSV export failed"));
+                return;
+            }
+            callback.onResult(new CsvExportSummary(res.success, res.rowCount, res.emptyDataset, res.errorMessage));
+        });
+    }
+
+    public void exportActiveVehicleExpensesCsvAsync(Context context, Uri destinationUri, ResultCallback<CsvExportSummary> callback) {
+        ensureInitialized(context);
+        if (!RepositoryProvider.isInitialized()) {
+            if (callback != null) callback.onResult(new CsvExportSummary(false, 0, false, "Storage not initialized"));
+            return;
+        }
+        RepositoryProvider.get().getAppData().exportActiveVehicleExpensesCsvToUriAsync(destinationUri, res -> {
+            if (callback == null) return;
+            if (res == null) {
+                callback.onResult(new CsvExportSummary(false, 0, false, "Expense CSV export failed"));
+                return;
+            }
+            callback.onResult(new CsvExportSummary(res.success, res.rowCount, res.emptyDataset, res.errorMessage));
+        });
+    }
+
+    public void exportVehicleFuelCsvAsync(Context context, long vehicleId, ResultCallback<String> callback) {
+        ensureInitialized(context);
+        if (!RepositoryProvider.isInitialized()) {
+            if (callback != null) callback.onResult("");
+            return;
+        }
+        RepositoryProvider.get().getAppData().exportVehicleFuelCsvAsync(vehicleId, callback);
+    }
+
+    public void exportVehicleExpensesCsvAsync(Context context, long vehicleId, ResultCallback<String> callback) {
+        ensureInitialized(context);
+        if (!RepositoryProvider.isInitialized()) {
+            if (callback != null) callback.onResult("");
+            return;
+        }
+        RepositoryProvider.get().getAppData().exportVehicleExpensesCsvAsync(vehicleId, callback);
+    }
+
     public void clearAllLocalDataAsync(Context context, Runnable onDone) {
         ensureInitialized(context);
         if (!RepositoryProvider.isInitialized()) {

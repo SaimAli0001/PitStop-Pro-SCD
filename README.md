@@ -840,6 +840,19 @@ Suggested collaboration practices:
 
 This section records the requirements in the uploaded `SCD_Assignment03.docx` and connects them to the actual Android implementation. The SCD assignment is a design and modelling deliverable for the same PitStop Pro system. It must remain aligned with the code we build; it should not become a separate, contradictory description of the application.
 
+### Implemented persistence, backup & SCD Phase A documentation
+
+The implemented Android application uses a local-first persistence stack with **Room SQLite** as the single source of truth, complemented by **JSON** (full backup archive) and **CSV** (spreadsheet-compatible fuel and expense export/parsing):
+
+- **Room SQLite (v1, exported schema):** `PitStopDatabase` (`app/src/main/java/com/example/pitstoppro/data/database/PitStopDatabase.java`) manages 12 entities and 8 DAOs with foreign-key constraints enabled and all writes serialized on `DB_EXECUTOR`.
+- **JSON SAF ZIP Backup & Restore (v1):** `BackupExportManager` / `BackupImportManager` package all Room tables into `backup.json` alongside `vehicle_photos/` and `receipts/` media files with pre-restore snapshots, atomic transactions, rollback-safe media cleanup, and lifecycle quiescing.
+- **CSV Export (RFC-4180, Spreadsheet Ledger):** `SettingsActivity` exposes **Export Fuel Records (CSV)** and **Export Expenses Ledger (CSV)** via Android's Storage Access Framework (`CreateDocument("text/csv")`), streaming rows directly from Room via `SettingsController` → `AppDataRepository` → `CsvRecordCodec` (`app/src/main/java/com/example/pitstoppro/data/backup/CsvRecordCodec.java`). CSV is intentionally export-only in the UI because it does not preserve relational IDs (`stationId`, `receiptId`, `receiptUri`), fuel `dateLabel`, or `Expense` subtype identity (`FuelRecord`/`ServiceRecord`); use the JSON ZIP backup for lossless full restore. The validated CSV parser is retained as codec functionality.
+- **Phase A Technical Documentation:**
+  - [Design Patterns (`docs/phase-a/patterns.md`)](docs/phase-a/patterns.md)
+  - [Method Contracts & Specifications (`docs/phase-a/specifications.md`)](docs/phase-a/specifications.md)
+  - [Error Handling & Logging (`docs/phase-a/error-handling.md`)](docs/phase-a/error-handling.md)
+  - [Concurrency & Race-Condition Prevention (`docs/phase-a/concurrency.md`)](docs/phase-a/concurrency.md)
+
 **Important:** SCD and MAD have separate course records and different group rosters in the supplied documents. Do not silently combine their member lists or instructor details. See Section 2 for the SCD assignment roster and Section 23 for the MAD project roster.
 
 ### 26.1 Required SCD assignment structure

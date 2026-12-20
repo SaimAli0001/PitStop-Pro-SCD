@@ -9,6 +9,8 @@ import androidx.room.RoomDatabase;
 import androidx.room.TypeConverters;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
+import com.example.pitstoppro.utils.PitStopLogger;
+
 import com.example.pitstoppro.data.dao.DiagnosticSessionDao;
 import com.example.pitstoppro.data.dao.ExpenseDao;
 import com.example.pitstoppro.data.dao.FuelDao;
@@ -107,7 +109,9 @@ public abstract class PitStopDatabase extends RoomDatabase {
                     if (instance.isOpen()) {
                         instance.close();
                     }
-                } catch (Throwable ignored) {}
+                } catch (Throwable ex) {
+                    PitStopLogger.warn("PitStopDb", "Failed to close Room instance cleanly during test reset", ex);
+                }
                 instance = null;
             }
         }
