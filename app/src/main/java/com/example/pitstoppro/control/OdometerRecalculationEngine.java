@@ -1,5 +1,7 @@
 package com.example.pitstoppro.control;
 
+import com.example.pitstoppro.exception.ValidationException;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -115,11 +117,26 @@ public final class OdometerRecalculationEngine {
         return reason != null && reason.startsWith("Trip #") && reason.endsWith("distance correction");
     }
 
-    public static RecalculationResult recalculate(double startingOdometerKm,
-                                                    List<AppliedTripRecord> remainingAppliedTrips,
-                                                    List<AdjustmentRecord> adjustments) {
+    /**
+     * Chronologically recalculates odometer bounds across remaining trips and manual adjustments.
+     *
+     * <p><strong>Contract:</strong></p>
+     * <ul>
+     *   <li><strong>Preconditions:</strong> {@code startingOdometerKm} is finite and &ge; 0;
+     *       every non-null trip distance and non-trip adjustment odometer is finite and &ge; 0.</li>
+     *   <li><strong>Postconditions:</strong> Result is {@code safe == true}, {@code newCurrentOdometerKm}
+     *       is finite and &ge; 0, and {@code updatedTrips} contains only rows whose bounds changed by &gt; 0.001 km.</li>
+     *   <li><strong>Invariants:</strong> On identical timestamps, trips are applied before manual adjustments
+     *       so explicit user corrections remain authoritative.</li>
+     * </ul>
+     *
+     * @throws ValidationException if starting odometer, any trip distance, or any adjustment reading is invalid.
+     */
+    public static RecalculationResult recalculateOrThrow(double startingOdometerKm,
+                                                           List<AppliedTripRecord> remainingAppliedTrips,
+                                                           List<AdjustmentRecord> adjustments) {
         if (!Double.isFinite(startingOdometerKm) || startingOdometerKm < 0.0) {
-            return RecalculationResult.unsafe("Vehicle starting odometer baseline is invalid.");
+            throw new ValidationException("startingOdometerKm", "Vehicle starting odometer baseline is invalid.");
         }
 
         List<TimelineEvent> timeline = new ArrayList<>();
@@ -127,7 +144,7 @@ public final class OdometerRecalculationEngine {
             for (AppliedTripRecord t : remainingAppliedTrips) {
                 if (t == null) continue;
                 if (!Double.isFinite(t.distanceKm) || t.distanceKm < 0.0) {
-                    return RecalculationResult.unsafe("Trip #" + t.tripId + " has invalid distance.");
+                    throw new ValidationException("distanceKm", "Trip #" + t.tripId + " has invalid distance.");
                 }
                 timeline.add(new TimelineEvent(t));
             }
@@ -138,7 +155,8 @@ public final class OdometerRecalculationEngine {
                     continue;
                 }
                 if (!Double.isFinite(adj.newOdometerKm) || adj.newOdometerKm < 0.0) {
-                    return RecalculationResult.unsafe("Manual odometer adjustment #" + adj.adjustmentId + " is invalid.");
+                    throw new ValidationException("newOdometerKm",
+                            "Manual odometer adjustment #" + adj.adjustmentId + " is invalid.");
                 }
                 timeline.add(new TimelineEvent(adj));
             }
@@ -162,6 +180,19 @@ public final class OdometerRecalculationEngine {
             }
         }
 
+        if (!Double.isFinite(runningOdo) || runningOdo < 0.0) {
+            throw new ValidationException("newCurrentOdometerKm", "Recalculated odometer value is invalid.");
+        }
         return RecalculationResult.success(runningOdo, updates);
+    }
+
+    public static RecalculationResult recalculate(double startingOdometerKm,
+                                                    List<AppliedTripRecord> remainingAppliedTrips,
+                                                    List<AdjustmentRecord> adjustments) {
+        try {
+            return recalculateOrThrow(startingOdometerKm, remainingAppliedTrips, adjustments);
+        } catch (ValidationException ex) {
+            return RecalculationResult.unsafe(ex.getMessage());
+        }
     }
 }

@@ -28,6 +28,7 @@ import com.example.pitstoppro.data.repository.MaintenanceRepository;
 import com.example.pitstoppro.data.repository.RepositoryProvider;
 import com.example.pitstoppro.entity.PendingStationEvent;
 import com.example.pitstoppro.utils.Constants;
+import com.example.pitstoppro.utils.PitStopLogger;
 
 import java.util.List;
 
@@ -415,8 +416,8 @@ public final class NotificationHelper {
             nm.cancelAll();
             nm.cancel(TRACKING_NOTIFICATION_ID);
             nm.cancel(STATION_PROMPT_NOTIFICATION_ID);
-        } catch (RuntimeException ignored) {
-            // Notification service may be unavailable or restricted.
+        } catch (RuntimeException ex) {
+            PitStopLogger.warn("PitStopNotification", "Unable to cancel app notifications", ex);
         }
     }
 
@@ -685,8 +686,9 @@ public final class NotificationHelper {
                 if (repo != null) {
                     repo.markReminderSentSync(r.reminderId);
                 }
-            } catch (SecurityException ignored) {
-                // Permission may have been revoked asynchronously on Android 13+.
+            } catch (SecurityException ex) {
+                PitStopLogger.warn("PitStopNotification",
+                        "Maintenance notification permission revoked for reminderId=" + r.reminderId, ex);
             }
         }
     }

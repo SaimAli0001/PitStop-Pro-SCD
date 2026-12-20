@@ -17,6 +17,7 @@ import com.example.pitstoppro.entity.FuelPriceInfo;
 import com.example.pitstoppro.entity.FuelRecord;
 import com.example.pitstoppro.entity.PendingStationEvent;
 import com.example.pitstoppro.entity.Vehicle;
+import com.example.pitstoppro.exception.ValidationException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -184,30 +185,58 @@ public class FuelController {
         return validateAgainstSummary(summary, amountPkr, pricePerLitre, odometerKm, isFullTank);
     }
 
-    public String validateAgainstSummary(FuelEconomySummary summary, double amountPkr,
-                                         double pricePerLitre, double odometerKm, boolean isFullTank) {
-        if (amountPkr <= 0 || pricePerLitre <= 0) {
-            return "Enter valid amount paid and price per litre";
+    /**
+     * Validates a candidate fuel entry against the vehicle's fuel-economy baseline.
+     *
+     * <p><strong>Contract:</strong></p>
+     * <ul>
+     *   <li><strong>Preconditions:</strong> {@code amountPkr} and {@code pricePerLitre} are finite and &gt; 0;
+     *       {@code odometerKm} is finite and &ge; 0.</li>
+     *   <li><strong>Baseline invariants:</strong> When {@code summary.hasBaselineFullTank()}, {@code odometerKm}
+     *       must be &ge; baseline odometer (strictly &gt; for a new full-tank fill).</li>
+     *   <li><strong>Postcondition:</strong> Returned litres value is strictly &gt; 0 and equals
+     *       {@link #calculateLitres(double, double)}.</li>
+     * </ul>
+     *
+     * @throws ValidationException if any precondition or baseline invariant is violated.
+     */
+    public double requireValidFuelEntry(FuelEconomySummary summary, double amountPkr,
+                                        double pricePerLitre, double odometerKm, boolean isFullTank) {
+        if (!Double.isFinite(amountPkr) || amountPkr <= 0
+                || !Double.isFinite(pricePerLitre) || pricePerLitre <= 0) {
+            throw new ValidationException("amountPkr", "Enter valid amount paid and price per litre");
         }
         double litres = calculateLitres(amountPkr, pricePerLitre);
-        if (litres <= 0) {
-            return "Calculated fuel volume must be greater than zero";
+        if (!Double.isFinite(litres) || litres <= 0) {
+            throw new ValidationException("litres", "Calculated fuel volume must be greater than zero");
         }
-        if (odometerKm < 0) {
-            return "Odometer reading cannot be negative";
+        if (!Double.isFinite(odometerKm) || odometerKm < 0) {
+            throw new ValidationException("odometerKm", "Odometer reading cannot be negative");
         }
         if (summary != null && summary.hasBaselineFullTank()) {
             double baselineOdo = summary.getLastFullTankOdometerKm();
             if (odometerKm < baselineOdo) {
-                return "Odometer cannot be lower than the previous full-tank baseline ("
-                        + Math.round(baselineOdo) + " km)";
+                throw new ValidationException("odometerKm",
+                        "Odometer cannot be lower than the previous full-tank baseline ("
+                                + Math.round(baselineOdo) + " km)");
             }
             if (isFullTank && odometerKm <= baselineOdo) {
-                return "Full-tank odometer must be higher than the previous full-tank baseline ("
-                        + Math.round(baselineOdo) + " km)";
+                throw new ValidationException("odometerKm",
+                        "Full-tank odometer must be higher than the previous full-tank baseline ("
+                                + Math.round(baselineOdo) + " km)");
             }
         }
-        return null;
+        return litres;
+    }
+
+    public String validateAgainstSummary(FuelEconomySummary summary, double amountPkr,
+                                         double pricePerLitre, double odometerKm, boolean isFullTank) {
+        try {
+            requireValidFuelEntry(summary, amountPkr, pricePerLitre, odometerKm, isFullTank);
+            return null;
+        } catch (ValidationException ex) {
+            return ex.getMessage();
+        }
     }
 
     public FuelRecord saveFuelEntry(long vehicleId, double amountPkr, double pricePerLitre,

@@ -40,7 +40,9 @@ public final class RepositoryProvider {
         this.tripRepository = new TripRepository(database, maintenanceRepository);
         this.receiptRepository = new ReceiptRepository(appCtx, database);
         this.diagnosticRepository = new DiagnosticRepository(database);
-        this.appDataRepository = new AppDataRepository(appCtx, database, settingsRepository);
+        this.appDataRepository = new AppDataRepository(
+                appCtx, database, settingsRepository,
+                vehicleRepository, fuelRepository, expenseRepository);
         this.fuelPriceProvider = new EklitreFuelPriceProvider(appCtx);
     }
 

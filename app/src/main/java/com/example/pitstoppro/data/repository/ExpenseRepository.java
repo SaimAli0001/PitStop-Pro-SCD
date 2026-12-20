@@ -14,10 +14,11 @@ import com.example.pitstoppro.entity.Expense;
 import com.example.pitstoppro.entity.MonthlySpendingPoint;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Room-backed repository owning the single authoritative expenses ledger,
@@ -37,22 +38,26 @@ public class ExpenseRepository {
         String cat = (categoryFilter == null || categoryFilter.trim().isEmpty()) ? "All" : categoryFilter.trim();
         String q = query == null ? "" : query.trim();
         List<ExpenseEntity> rows = expenseDao.searchExpensesSync(vehicleId, cat, q);
-        List<Expense> result = new ArrayList<>();
-        for (ExpenseEntity row : rows) {
-            Expense mapped = EntityMapper.toDomain(row);
-            if (mapped != null) result.add(mapped);
+        if (rows == null || rows.isEmpty()) {
+            return Collections.emptyList();
         }
-        return result;
+        return rows.stream()
+                .map(EntityMapper::toDomain)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
     }
 
     public Map<String, Double> getCategoryTotalsSync(long vehicleId) {
-        Map<String, Double> map = new HashMap<>();
-        for (CategoryTotalRow row : expenseDao.getCategoryTotalsSync(vehicleId)) {
-            if (row.category != null) {
-                map.put(row.category, row.totalAmount);
-            }
+        List<CategoryTotalRow> rows = expenseDao.getCategoryTotalsSync(vehicleId);
+        if (rows == null || rows.isEmpty()) {
+            return Collections.emptyMap();
         }
-        return map;
+        return rows.stream()
+                .filter(row -> row != null && row.category != null)
+                .collect(Collectors.toMap(
+                        row -> row.category,
+                        row -> row.totalAmount,
+                        Double::sum));
     }
 
     public List<MonthTotalRow> getMonthlyTotalsSync(long vehicleId) {
@@ -61,15 +66,13 @@ public class ExpenseRepository {
 
     public List<MonthlySpendingPoint> getMonthlySpendingPointsSync(long vehicleId) {
         List<MonthTotalRow> rows = getMonthlyTotalsSync(vehicleId);
-        List<MonthlySpendingPoint> out = new ArrayList<>();
-        if (rows != null) {
-            for (MonthTotalRow row : rows) {
-                if (row != null) {
-                    out.add(new MonthlySpendingPoint(row.monthKey, row.totalAmount));
-                }
-            }
+        if (rows == null || rows.isEmpty()) {
+            return Collections.emptyList();
         }
-        return out;
+        return rows.stream()
+                .filter(Objects::nonNull)
+                .map(row -> new MonthlySpendingPoint(row.monthKey, row.totalAmount))
+                .collect(Collectors.toList());
     }
 
     public long addGeneralExpenseSync(long vehicleId, String category, String description,

@@ -1,6 +1,6 @@
 package com.example.pitstoppro.control;
 
-import android.util.Log;
+import com.example.pitstoppro.utils.PitStopLogger;
 
 /**
  * Pure-Java diagnostic timing tracker logging elapsed latencies across automatic
@@ -128,10 +128,6 @@ public class DriveDetectionTimingTracker {
     }
 
     private static void logEvent(String msg) {
-        try {
-            Log.i(TAG, msg);
-        } catch (Throwable ignored) {
-            // Pure-JVM unit tests without Android Log mock fall through silently.
-        }
+        PitStopLogger.info(TAG, msg);
     }
 }

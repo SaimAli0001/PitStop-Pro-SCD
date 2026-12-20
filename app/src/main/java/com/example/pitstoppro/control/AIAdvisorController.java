@@ -13,6 +13,7 @@ import com.example.pitstoppro.entity.MaintenanceItem;
 import com.example.pitstoppro.entity.Vehicle;
 import com.example.pitstoppro.service.AppLifecycleQuiesceCoordinator;
 import com.example.pitstoppro.utils.MainThreadHelper;
+import com.example.pitstoppro.utils.PitStopLogger;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -154,11 +155,13 @@ public class AIAdvisorController {
                 } else {
                     callStatus = "PROVIDER_UNAVAILABLE";
                     errorDetail = "AI backend returned HTTP " + resp.code() + ".";
+                    PitStopLogger.warn("PitStopAI", "AI backend returned HTTP " + resp.code());
                 }
             } catch (IOException ex) {
                 callStatus = "OFFLINE";
                 errorDetail = "AI backend unreachable at " + BuildConfig.AI_BACKEND_BASE_URL
                         + ". Ensure FastAPI is running and reachable.";
+                PitStopLogger.warn("PitStopAI", "AI backend unreachable during diagnose request", ex);
             }
 
             String respText;

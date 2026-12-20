@@ -5,27 +5,52 @@ import android.net.Uri;
 
 import com.example.pitstoppro.data.backup.BackupExportManager;
 import com.example.pitstoppro.data.backup.BackupImportManager;
+import com.example.pitstoppro.data.backup.CsvRecordCodec;
 import com.example.pitstoppro.data.database.PitStopDatabase;
+import com.example.pitstoppro.entity.Vehicle;
 import com.example.pitstoppro.service.AppLifecycleQuiesceCoordinator;
 import com.example.pitstoppro.utils.ImageLoadUtils;
 import com.example.pitstoppro.utils.MainThreadHelper;
+import com.example.pitstoppro.utils.PitStopLogger;
+
+import java.io.OutputStream;
 
 /**
- * Repository encapsulating full local data clearing and local ZIP backup export/import
- * over Room, SettingsRepository, and permanent media storage so Control classes never depend
- * on PitStopDatabase or backup manager implementations directly.
+ * Repository encapsulating full local data clearing, local ZIP backup export/import, and
+ * streaming RFC-4180 CSV ledger exports over Room, SettingsRepository, and permanent media storage
+ * so Control classes never depend on PitStopDatabase or backup manager implementations directly.
  */
 public class AppDataRepository {
     private final Context appContext;
     private final PitStopDatabase database;
     private final SettingsRepository settingsRepository;
+    private final VehicleRepository vehicleRepository;
+    private final FuelRepository fuelRepository;
+    private final ExpenseRepository expenseRepository;
 
     public AppDataRepository(Context context,
                              PitStopDatabase database,
                              SettingsRepository settingsRepository) {
+        this(context,
+                database,
+                settingsRepository,
+                new VehicleRepository(context, database, settingsRepository),
+                new FuelRepository(database),
+                new ExpenseRepository(database));
+    }
+
+    public AppDataRepository(Context context,
+                             PitStopDatabase database,
+                             SettingsRepository settingsRepository,
+                             VehicleRepository vehicleRepository,
+                             FuelRepository fuelRepository,
+                             ExpenseRepository expenseRepository) {
         this.appContext = context.getApplicationContext();
         this.database = database;
         this.settingsRepository = settingsRepository;
+        this.vehicleRepository = vehicleRepository;
+        this.fuelRepository = fuelRepository;
+        this.expenseRepository = expenseRepository;
     }
 
     public static final class BackupExportOutcome {
@@ -38,6 +63,20 @@ public class AppDataRepository {
             this.success = success;
             this.recordCount = recordCount;
             this.mediaCount = mediaCount;
+            this.errorMessage = errorMessage != null ? errorMessage : "";
+        }
+    }
+
+    public static final class CsvExportOutcome {
+        public final boolean success;
+        public final int rowCount;
+        public final boolean emptyDataset;
+        public final String errorMessage;
+
+        public CsvExportOutcome(boolean success, int rowCount, boolean emptyDataset, String errorMessage) {
+            this.success = success;
+            this.rowCount = rowCount;
+            this.emptyDataset = emptyDataset;
             this.errorMessage = errorMessage != null ? errorMessage : "";
         }
     }
@@ -92,12 +131,151 @@ public class AppDataRepository {
     }
 
     public void clearAllLocalDataSync() {
+        PitStopLogger.info("PitStopData", "Clearing all local user data");
         try (AppLifecycleQuiesceCoordinator.QuiesceToken ignored =
                      AppLifecycleQuiesceCoordinator.beginQuiesce(appContext, "clear_all_local_data")) {
             database.wipeAllUserData();
             settingsRepository.clearAll();
             ImageLoadUtils.clearAllPermanentMedia(appContext);
         }
+        PitStopLogger.info("PitStopData", "Local user data cleared cleanly");
+    }
+
+    /** Exports one vehicle's Room fuel history to RFC-4180 CSV text using the shared repository. */
+    public String exportVehicleFuelCsvSync(long vehicleId) {
+        return CsvRecordCodec.exportFuelRecordsToCsv(fuelRepository.getFuelHistorySync(vehicleId));
+    }
+
+    /** Exports one vehicle's Room expense ledger to RFC-4180 CSV text using the shared repository. */
+    public String exportVehicleExpensesCsvSync(long vehicleId) {
+        return CsvRecordCodec.exportExpensesToCsv(expenseRepository.searchExpensesSync(vehicleId, "All", ""));
+    }
+
+    /** Streams one vehicle's Room fuel history directly to {@code outputStream} as RFC-4180 CSV. */
+    public CsvExportOutcome exportVehicleFuelCsvToStreamSync(long vehicleId, OutputStream outputStream) {
+        if (vehicleId <= 0 || outputStream == null) {
+            return new CsvExportOutcome(false, 0, false, "Invalid vehicle or output destination.");
+        }
+        try {
+            int rows = CsvRecordCodec.writeFuelRecordsCsv(
+                    fuelRepository.getFuelHistorySync(vehicleId), outputStream);
+            return new CsvExportOutcome(true, rows, rows == 0, "");
+        } catch (Exception ex) {
+            PitStopLogger.error("PitStopCsv", "Fuel CSV stream export failed for vehicleId=" + vehicleId, ex);
+            return new CsvExportOutcome(false, 0, false, safeErrorMessage(ex, "Fuel CSV export failed."));
+        }
+    }
+
+    /** Streams one vehicle's Room expense ledger directly to {@code outputStream} as RFC-4180 CSV. */
+    public CsvExportOutcome exportVehicleExpensesCsvToStreamSync(long vehicleId, OutputStream outputStream) {
+        if (vehicleId <= 0 || outputStream == null) {
+            return new CsvExportOutcome(false, 0, false, "Invalid vehicle or output destination.");
+        }
+        try {
+            int rows = CsvRecordCodec.writeExpensesCsv(
+                    expenseRepository.searchExpensesSync(vehicleId, "All", ""), outputStream);
+            return new CsvExportOutcome(true, rows, rows == 0, "");
+        } catch (Exception ex) {
+            PitStopLogger.error("PitStopCsv", "Expense CSV stream export failed for vehicleId=" + vehicleId, ex);
+            return new CsvExportOutcome(false, 0, false, safeErrorMessage(ex, "Expense CSV export failed."));
+        }
+    }
+
+    public void exportVehicleFuelCsvAsync(long vehicleId, ResultCallback<String> callback) {
+        final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
+        PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                return;
+            }
+            String result;
+            try {
+                result = exportVehicleFuelCsvSync(vehicleId);
+            } catch (Exception ex) {
+                PitStopLogger.error("PitStopCsv", "Async fuel CSV export failed for vehicleId=" + vehicleId, ex);
+                result = "";
+            }
+            postIfGenerationActive(capturedGen, callback, result);
+        });
+    }
+
+    public void exportVehicleExpensesCsvAsync(long vehicleId, ResultCallback<String> callback) {
+        final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
+        PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                return;
+            }
+            String result;
+            try {
+                result = exportVehicleExpensesCsvSync(vehicleId);
+            } catch (Exception ex) {
+                PitStopLogger.error("PitStopCsv", "Async expense CSV export failed for vehicleId=" + vehicleId, ex);
+                result = "";
+            }
+            postIfGenerationActive(capturedGen, callback, result);
+        });
+    }
+
+    public void exportActiveVehicleFuelCsvToUriAsync(Uri destinationUri, ResultCallback<CsvExportOutcome> callback) {
+        exportActiveVehicleCsvToUriAsync(destinationUri, true, callback);
+    }
+
+    public void exportActiveVehicleExpensesCsvToUriAsync(Uri destinationUri, ResultCallback<CsvExportOutcome> callback) {
+        exportActiveVehicleCsvToUriAsync(destinationUri, false, callback);
+    }
+
+    private void exportActiveVehicleCsvToUriAsync(Uri destinationUri,
+                                                  boolean fuelLedger,
+                                                  ResultCallback<CsvExportOutcome> callback) {
+        final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
+        if (destinationUri == null) {
+            postIfGenerationActive(capturedGen, callback,
+                    new CsvExportOutcome(false, 0, false, "No export destination selected."));
+            return;
+        }
+        PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                return;
+            }
+            CsvExportOutcome outcome;
+            try {
+                Vehicle active = vehicleRepository.getActiveVehicleSync();
+                if (active == null) {
+                    outcome = new CsvExportOutcome(false, 0, false, "No active vehicle selected to export.");
+                } else {
+                    try (OutputStream out = appContext.getContentResolver().openOutputStream(destinationUri)) {
+                        if (out == null) {
+                            outcome = new CsvExportOutcome(false, 0, false, "Unable to open destination file.");
+                        } else {
+                            outcome = fuelLedger
+                                    ? exportVehicleFuelCsvToStreamSync(active.getVehicleId(), out)
+                                    : exportVehicleExpensesCsvToStreamSync(active.getVehicleId(), out);
+                        }
+                    }
+                }
+            } catch (Exception ex) {
+                PitStopLogger.error("PitStopCsv",
+                        (fuelLedger ? "Fuel" : "Expense") + " SAF CSV export failed", ex);
+                outcome = new CsvExportOutcome(false, 0, false,
+                        safeErrorMessage(ex, "Unable to write CSV export file."));
+            }
+            postIfGenerationActive(capturedGen, callback, outcome);
+        });
+    }
+
+    private static <T> void postIfGenerationActive(long capturedGen, ResultCallback<T> callback, T value) {
+        if (callback == null || !AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+            return;
+        }
+        MainThreadHelper.post(() -> {
+            if (AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                callback.onResult(value);
+            }
+        });
+    }
+
+    private static String safeErrorMessage(Exception ex, String fallback) {
+        String msg = ex != null ? ex.getMessage() : null;
+        return (msg != null && !msg.trim().isEmpty()) ? msg : fallback;
     }
 
     public void clearAllLocalDataAsync(Runnable onDone) {

@@ -50,6 +50,7 @@ import com.example.pitstoppro.entity.TripStatus;
 import com.example.pitstoppro.entity.Vehicle;
 import com.example.pitstoppro.utils.Constants;
 import com.example.pitstoppro.utils.MainThreadHelper;
+import com.example.pitstoppro.utils.PitStopLogger;
 import com.google.android.gms.location.FusedLocationProviderClient;
 import com.google.android.gms.location.LocationCallback;
 import com.google.android.gms.location.LocationRequest;
@@ -174,8 +175,8 @@ public class TripTrackingService extends Service {
             try {
                 Context appCtx = context.getApplicationContext();
                 appCtx.stopService(new Intent(appCtx, TripTrackingService.class));
-            } catch (RuntimeException ignored) {
-                // Service may already be stopped or blocked in isolated test environments.
+            } catch (RuntimeException ex) {
+                PitStopLogger.warn("PitStopTracking", "stopService skipped during quiesce (already stopped or restricted)", ex);
             }
         }
     }
@@ -231,7 +232,9 @@ public class TripTrackingService extends Service {
                 trackingSource != null ? trackingSource : TripRepository.SOURCE_MANUAL_GPS);
         try {
             ContextCompat.startForegroundService(context, intent);
-        } catch (IllegalStateException ignored) {}
+        } catch (IllegalStateException ex) {
+            PitStopLogger.warn("PitStopTracking", "Unable to start manual trip foreground service", ex);
+        }
     }
 
     /** Starts persistent background automatic monitoring (called on user opt-in or foreground app open). */
@@ -269,7 +272,9 @@ public class TripTrackingService extends Service {
         intent.setAction(ACTION_STOP_MONITORING);
         try {
             context.startService(intent);
-        } catch (IllegalStateException ignored) {}
+        } catch (IllegalStateException ex) {
+            PitStopLogger.warn("PitStopTracking", "Unable to send stop monitoring command to service", ex);
+        }
     }
 
     /** Starts high-accuracy speed-verification monitoring immediately upon probable movement. */
@@ -324,7 +329,9 @@ public class TripTrackingService extends Service {
         intent.putExtra(EXTRA_ACTIVITY_STATE, state.name());
         try {
             context.startService(intent);
-        } catch (IllegalStateException ignored) {}
+        } catch (IllegalStateException ex) {
+            PitStopLogger.warn("PitStopTracking", "Unable to forward activity update to tracking service", ex);
+        }
     }
 
     public static void sendCandidateDecision(Context context, String action, long tripId) {
@@ -334,7 +341,9 @@ public class TripTrackingService extends Service {
         intent.putExtra(EXTRA_TRIP_ID, tripId);
         try {
             context.startService(intent);
-        } catch (IllegalStateException | SecurityException ignored) {}
+        } catch (IllegalStateException | SecurityException ex) {
+            PitStopLogger.warn("PitStopTracking", "Unable to send candidate decision action=" + action + " tripId=" + tripId, ex);
+        }
     }
 
     public static void confirmCandidateWithVehicle(Context context, long tripId, long selectedVehicleId) {
@@ -345,7 +354,9 @@ public class TripTrackingService extends Service {
         intent.putExtra(EXTRA_SELECTED_VEHICLE_ID, selectedVehicleId);
         try {
             context.startService(intent);
-        } catch (IllegalStateException | SecurityException ignored) {}
+        } catch (IllegalStateException | SecurityException ex) {
+            PitStopLogger.warn("PitStopTracking", "Unable to confirm candidate tripId=" + tripId, ex);
+        }
     }
 
     public static void notifySelectedVehicleChanged(Context context, long selectedVehicleId) {
@@ -356,7 +367,9 @@ public class TripTrackingService extends Service {
         intent.putExtra(EXTRA_SELECTED_VEHICLE_ID, selectedVehicleId);
         try {
             context.startService(intent);
-        } catch (IllegalStateException | SecurityException ignored) {}
+        } catch (IllegalStateException | SecurityException ex) {
+            PitStopLogger.warn("PitStopTracking", "Unable to notify selected vehicle change", ex);
+        }
     }
 
     public static void stopTrip(Context context) {
@@ -1042,7 +1055,9 @@ public class TripTrackingService extends Service {
                             handleIncomingLocation(loc);
                         }
                     });
-        } catch (SecurityException ignored) {}
+        } catch (SecurityException ex) {
+            PitStopLogger.warn("PitStopTracking", "Immediate GPS fix denied by missing location permission", ex);
+        }
     }
 
     /**
@@ -1928,10 +1943,14 @@ public class TripTrackingService extends Service {
         LIVE_STATE.postValue(LiveTrackingState.inactive());
         try {
             stopForeground(STOP_FOREGROUND_REMOVE);
-        } catch (Throwable ignored) {}
+        } catch (Throwable ex) {
+            PitStopLogger.warn("PitStopTracking", "stopForeground failed during quiesce", ex);
+        }
         try {
             stopSelf();
-        } catch (Throwable ignored) {}
+        } catch (Throwable ex) {
+            PitStopLogger.warn("PitStopTracking", "stopSelf failed during quiesce", ex);
+        }
     }
 
     private void stopLocationUpdates() {
@@ -1944,7 +1963,9 @@ public class TripTrackingService extends Service {
                 if (fusedClient != null) {
                     try {
                         fusedClient.removeLocationUpdates(cb);
-                    } catch (RuntimeException ignored) {}
+                    } catch (RuntimeException ex) {
+                        PitStopLogger.warn("PitStopTracking", "removeLocationUpdates failed during teardown", ex);
+                    }
                 }
             }
         }
@@ -2027,7 +2048,9 @@ public class TripTrackingService extends Service {
                     NotificationHelper.TRACKING_NOTIFICATION_ID,
                     buildTrackingNotification(body)
             );
-        } catch (SecurityException ignored) {}
+        } catch (SecurityException ex) {
+            PitStopLogger.warn("PitStopTracking", "Notification permission revoked while updating monitoring notification", ex);
+        }
     }
 
     private void updateTrackingNotification() {
@@ -2042,7 +2065,9 @@ public class TripTrackingService extends Service {
                     NotificationHelper.TRACKING_NOTIFICATION_ID,
                     buildTrackingNotification(body)
             );
-        } catch (SecurityException ignored) {}
+        } catch (SecurityException ex) {
+            PitStopLogger.warn("PitStopTracking", "Notification permission revoked while updating active trip notification", ex);
+        }
     }
 
     private Notification buildTrackingNotification(String body) {

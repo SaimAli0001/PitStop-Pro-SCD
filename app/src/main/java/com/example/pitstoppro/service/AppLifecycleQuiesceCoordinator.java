@@ -11,6 +11,7 @@ import com.example.pitstoppro.control.AutoDriveDiagnostics;
 import com.example.pitstoppro.data.remote.FuelPriceProvider;
 import com.example.pitstoppro.data.remote.SharedPrefsFuelPriceCache;
 import com.example.pitstoppro.data.repository.RepositoryProvider;
+import com.example.pitstoppro.utils.PitStopLogger;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -62,8 +63,8 @@ public final class AppLifecycleQuiesceCoordinator {
                     WorkManager.getInstance(appContext)
                             .cancelUniqueWork(MaintenanceAlertWorker.WORK_NAME);
                 }
-            } catch (RuntimeException ignored) {
-                // WorkManager may not be initialized in isolated JVM/Robolectric tests.
+            } catch (RuntimeException ex) {
+                PitStopLogger.info("PitStopLifecycle", "Skipping WorkManager cancellation (not initialized): " + ex.getMessage());
             }
         }
 

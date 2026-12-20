@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat;
 
 import com.example.pitstoppro.R;
 import com.example.pitstoppro.entity.MonthlySpendingPoint;
+import com.example.pitstoppro.utils.PitStopLogger;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -120,7 +121,9 @@ public class MonthlySpendingChartView extends View {
                 if (m >= 1 && m <= 12) {
                     return names[m - 1];
                 }
-            } catch (NumberFormatException ignored) {}
+            } catch (NumberFormatException ex) {
+                PitStopLogger.warn("PitStopChart", "Unable to parse month key '" + monthKey + "'; using raw label", ex);
+            }
         }
         return monthKey;
     }

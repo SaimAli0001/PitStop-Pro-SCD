@@ -30,6 +30,7 @@ import com.example.pitstoppro.service.ActivityTransitionManager;
 import com.example.pitstoppro.service.NotificationHelper;
 import com.example.pitstoppro.service.TripTrackingService;
 import com.example.pitstoppro.utils.Constants;
+import com.example.pitstoppro.utils.PitStopLogger;
 import com.example.pitstoppro.utils.UiInsetsHelper;
 
 import java.text.SimpleDateFormat;
@@ -62,6 +63,38 @@ public class SettingsActivity extends AppCompatActivity {
                                 Toast.LENGTH_LONG).show();
                     } else {
                         Toast.makeText(this, "Export failed: " + res.errorMessage, Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
+
+    private final ActivityResultLauncher<String> exportFuelCsvLauncher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("text/csv"), uri -> {
+                if (uri == null) return;
+                settingsController.exportActiveVehicleFuelCsvAsync(this, uri, res -> {
+                    if (isFinishing() || isDestroyed() || res == null) return;
+                    if (res.success) {
+                        String msg = res.emptyDataset
+                                ? "Fuel CSV exported (0 records; header written)"
+                                : "Fuel CSV exported (" + res.rowCount + " records)";
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(this, "CSV export failed: " + res.errorMessage, Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
+
+    private final ActivityResultLauncher<String> exportExpensesCsvLauncher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("text/csv"), uri -> {
+                if (uri == null) return;
+                settingsController.exportActiveVehicleExpensesCsvAsync(this, uri, res -> {
+                    if (isFinishing() || isDestroyed() || res == null) return;
+                    if (res.success) {
+                        String msg = res.emptyDataset
+                                ? "Expenses CSV exported (0 records; header written)"
+                                : "Expenses CSV exported (" + res.rowCount + " records)";
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(this, "CSV export failed: " + res.errorMessage, Toast.LENGTH_LONG).show();
                     }
                 });
             });
@@ -172,6 +205,14 @@ public class SettingsActivity extends AppCompatActivity {
                     "application/x-zip-compressed",
                     "application/octet-stream"
             });
+        });
+        findViewById(R.id.rowExportFuelCsv).setOnClickListener(v -> {
+            String ts = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
+            exportFuelCsvLauncher.launch("pitstop-pro-fuel-" + ts + ".csv");
+        });
+        findViewById(R.id.rowExportExpensesCsv).setOnClickListener(v -> {
+            String ts = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
+            exportExpensesCsvLauncher.launch("pitstop-pro-expenses-" + ts + ".csv");
         });
         findViewById(R.id.cardAboutPitStop).setOnClickListener(v -> showAboutDialog());
         findViewById(R.id.btnClearAppData).setOnClickListener(v -> showClearDataConfirmation());
@@ -419,7 +460,9 @@ public class SettingsActivity extends AppCompatActivity {
                 startActivity(intent);
                 return;
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            PitStopLogger.warn("PitStopSettings", "Channel notification settings unavailable; opening app settings", ex);
+        }
         openAppSettings();
     }
 
