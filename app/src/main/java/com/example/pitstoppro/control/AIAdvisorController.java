@@ -11,6 +11,7 @@ import com.example.pitstoppro.entity.FuelEconomySummary;
 import com.example.pitstoppro.entity.FuelRecord;
 import com.example.pitstoppro.entity.MaintenanceItem;
 import com.example.pitstoppro.entity.Vehicle;
+import com.example.pitstoppro.service.AppLifecycleQuiesceCoordinator;
 import com.example.pitstoppro.utils.MainThreadHelper;
 
 import java.io.IOException;
@@ -116,7 +117,11 @@ public class AIAdvisorController {
         }
 
         final String finalQuestion = question;
+        final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
         NETWORK_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                return;
+            }
             RepositoryProvider rp = RepositoryProvider.get();
             Vehicle active = rp.getVehicles().getActiveVehicleSync();
             if (active == null) {
@@ -180,6 +185,9 @@ public class AIAdvisorController {
                 providerName = "offline";
             }
 
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                return;
+            }
             DiagnosticSession saved = rp.getDiagnostics().saveSessionSync(
                     active.getVehicleId(), finalQuestion, snapshot, respText,
                     urgency, causes, inspection, warning, providerName, callStatus

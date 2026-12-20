@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
 
 import com.example.pitstoppro.control.AutoDriveDiagnostics;
@@ -25,6 +27,30 @@ import java.util.List;
  */
 public final class ActivityTransitionManager {
     private static final int REQUEST_CODE = 6201;
+    private static volatile Runnable sUnregisterObserverForTesting;
+
+    @VisibleForTesting
+    public static void setUnregisterObserverForTesting(@Nullable Runnable observer) {
+        sUnregisterObserverForTesting = observer;
+    }
+
+    @VisibleForTesting
+    public static boolean isRegistrationGenerationActive(long capturedGen) {
+        return AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen);
+    }
+
+    @VisibleForTesting
+    public static void handleRegistrationSuccess(Context context, long capturedGen, RegistrationCallback callback) {
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+            unregister(context);
+            if (callback != null) {
+                callback.onRegistrationResult(false, "Cancelled by lifecycle reset or restore");
+            }
+            return;
+        }
+        recordRegistrationOutcome(true, true, null);
+        if (callback != null) callback.onRegistrationResult(true, "Registration succeeded");
+    }
 
     public interface RegistrationCallback {
         void onRegistrationResult(boolean success, String statusDetail);
@@ -44,7 +70,14 @@ public final class ActivityTransitionManager {
     }
 
     public static void registerIfPermitted(Context context, RegistrationCallback callback) {
+        final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
         long now = System.currentTimeMillis();
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+            String detail = "Lifecycle reset or restore in progress";
+            recordRegistrationOutcome(false, false, detail);
+            if (callback != null) callback.onRegistrationResult(false, detail);
+            return;
+        }
         if (context == null) {
             recordRegistrationOutcome(false, false, "Context was null");
             if (callback != null) callback.onRegistrationResult(false, "Context was null");
@@ -73,14 +106,17 @@ public final class ActivityTransitionManager {
         );
         ActivityTransitionRequest request = new ActivityTransitionRequest(transitions);
         PendingIntent pi = buildPendingIntent(context);
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+            if (callback != null) {
+                callback.onRegistrationResult(false, "Cancelled by lifecycle reset or restore");
+            }
+            return;
+        }
         AutoDriveDiagnostics.recordActivityRegistration("Transition registration requested", "", now);
         try {
             ActivityRecognition.getClient(context)
                     .requestActivityTransitionUpdates(request, pi)
-                    .addOnSuccessListener(unused -> {
-                        recordRegistrationOutcome(true, true, null);
-                        if (callback != null) callback.onRegistrationResult(true, "Registration succeeded");
-                    })
+                    .addOnSuccessListener(unused -> handleRegistrationSuccess(context, capturedGen, callback))
                     .addOnFailureListener(ex -> {
                         String msg = ex != null && ex.getMessage() != null ? ex.getMessage() : "Play Services registration failed";
                         recordRegistrationOutcome(true, false, msg);
@@ -120,6 +156,10 @@ public final class ActivityTransitionManager {
 
     public static void unregister(Context context) {
         if (context == null) return;
+        Runnable observer = sUnregisterObserverForTesting;
+        if (observer != null) {
+            observer.run();
+        }
         PendingIntent pi = buildPendingIntent(context);
         try {
             ActivityRecognition.getClient(context)
@@ -129,7 +169,7 @@ public final class ActivityTransitionManager {
                     .addOnFailureListener(ex ->
                             AutoDriveDiagnostics.recordActivityRegistration(
                                     "Unregister failed", ex.getMessage(), System.currentTimeMillis()));
-        } catch (SecurityException ex) {
+        } catch (RuntimeException ex) {
             AutoDriveDiagnostics.recordActivityRegistration(
                     "Unregister blocked", ex.getMessage(), System.currentTimeMillis());
         }

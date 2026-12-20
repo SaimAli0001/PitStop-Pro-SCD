@@ -13,4 +13,6 @@ public interface FuelPriceProvider {
     default String getAttributionUrl() {
         return EklitreFuelPriceProvider.DATA_ATTRIBUTION_URL;
     }
+
+    default void clearCache() {}
 }

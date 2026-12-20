@@ -6,6 +6,7 @@ import android.net.Uri;
 import com.example.pitstoppro.data.backup.BackupExportManager;
 import com.example.pitstoppro.data.backup.BackupImportManager;
 import com.example.pitstoppro.data.database.PitStopDatabase;
+import com.example.pitstoppro.service.AppLifecycleQuiesceCoordinator;
 import com.example.pitstoppro.utils.ImageLoadUtils;
 import com.example.pitstoppro.utils.MainThreadHelper;
 
@@ -91,9 +92,12 @@ public class AppDataRepository {
     }
 
     public void clearAllLocalDataSync() {
-        database.wipeAllUserData();
-        settingsRepository.clearAll();
-        ImageLoadUtils.clearAllPermanentMedia(appContext);
+        try (AppLifecycleQuiesceCoordinator.QuiesceToken ignored =
+                     AppLifecycleQuiesceCoordinator.beginQuiesce(appContext, "clear_all_local_data")) {
+            database.wipeAllUserData();
+            settingsRepository.clearAll();
+            ImageLoadUtils.clearAllPermanentMedia(appContext);
+        }
     }
 
     public void clearAllLocalDataAsync(Runnable onDone) {

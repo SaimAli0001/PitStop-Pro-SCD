@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.example.pitstoppro.service.AppLifecycleQuiesceCoordinator;
 import com.example.pitstoppro.service.NotificationHelper;
 
 import com.example.pitstoppro.data.dao.MaintenanceDao;
@@ -25,6 +26,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -196,13 +198,23 @@ public class MaintenanceRepository {
 
     /** Evaluates all enabled items across all active vehicles and creates Reminder rows for newly due/overdue alerts. */
     public List<ReminderEntity> evaluateDueAlertsSync() {
+        long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+            return Collections.emptyList();
+        }
         long now = System.currentTimeMillis();
         List<ReminderEntity> newlyTriggered = new ArrayList<>();
         for (MaintenanceItemEntity e : maintenanceDao.getAllEnabledItemsSync()) {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                return Collections.emptyList();
+            }
             VehicleEntity v = vehicleDao.getActiveGarageVehicleByIdSync(e.vehicleId);
             if (v == null) continue;
             MaintenanceItem domain = EntityMapper.toDomain(e);
             MaintenanceStatus newStatus = domain.updateStatus(v.currentOdometerKm, now);
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                return Collections.emptyList();
+            }
             if (newStatus != e.status) {
                 e.status = newStatus;
                 maintenanceDao.updateItem(e);
@@ -212,6 +224,9 @@ public class MaintenanceRepository {
                 boolean snoozed = existing != null && "SNOOZED".equals(existing.status)
                         && existing.snoozedUntil != null && existing.snoozedUntil > now;
                 if (!snoozed && existing == null) {
+                    if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                        return Collections.emptyList();
+                    }
                     ReminderEntity r = new ReminderEntity();
                     r.vehicleId = v.vehicleId;
                     r.maintenanceItemId = e.itemId;
@@ -227,7 +242,8 @@ public class MaintenanceRepository {
                 }
             }
         }
-        if (appContext != null && !newlyTriggered.isEmpty()) {
+        if (appContext != null && !newlyTriggered.isEmpty()
+                && AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
             NotificationHelper.notifyMaintenanceReminders(appContext, newlyTriggered, this);
         }
         return newlyTriggered;

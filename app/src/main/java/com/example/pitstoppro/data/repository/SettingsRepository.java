@@ -304,6 +304,25 @@ public class SettingsRepository {
         prefs.edit().putString(KEY_PROVISIONAL_BUFFER_JSON, json == null ? "" : json).apply();
     }
 
+    /**
+     * Clears transient tracking, station-prompt, and provisional runtime keys while preserving
+     * durable user preferences (selected vehicle, units, toggles) in case a pre-commit restore fails.
+     */
+    public void clearTransientRuntimeState() {
+        prefs.edit()
+                .remove(KEY_MONITORING_STATE)
+                .remove(KEY_MONITORING_VEHICLE_ID)
+                .remove(KEY_ACTIVE_TRIP_ID)
+                .remove(KEY_CANDIDATE_TRIP_ID)
+                .remove(KEY_LAST_ACCEPTED_LOC_TS)
+                .remove(KEY_LAST_STATION_PROMPT_ID)
+                .remove(KEY_LAST_STATION_PROMPT_TS)
+                .remove(KEY_PROVISIONAL_BUFFER_JSON)
+                .commit();
+        clearPendingStationEvent();
+        clearStationWatchContext();
+    }
+
     public void clearAll() {
         prefs.edit().clear().commit();
     }

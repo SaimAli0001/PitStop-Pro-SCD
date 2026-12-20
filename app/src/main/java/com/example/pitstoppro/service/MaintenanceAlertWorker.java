@@ -20,7 +20,13 @@ public class MaintenanceAlertWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        NotificationHelper.evaluateAndNotifyMaintenance(getApplicationContext());
+        if (!AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) {
+            return Result.success();
+        }
+        long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
+        if (AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+            NotificationHelper.evaluateAndNotifyMaintenance(getApplicationContext());
+        }
         return Result.success();
     }
 }

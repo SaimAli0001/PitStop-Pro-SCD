@@ -16,6 +16,7 @@ import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.app.ServiceCompat;
@@ -56,6 +57,7 @@ import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
 
+import java.lang.ref.WeakReference;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -151,6 +153,56 @@ public class TripTrackingService extends Service {
     private static volatile TrackingPhase sCurrentPhase = TrackingPhase.IDLE;
     private static volatile long sActiveTripId = -1L;
     private static volatile long sRejectionCooldownUntilMs = 0L;
+    private static volatile WeakReference<TripTrackingService> sRunningInstance = new WeakReference<>(null);
+
+    /** Resets static tracking phase, active trip ID, cooldown, and live state without restarting. */
+    public static void resetStaticRuntimeState() {
+        sCurrentPhase = TrackingPhase.IDLE;
+        sActiveTripId = -1L;
+        sRejectionCooldownUntilMs = 0L;
+        LIVE_STATE.postValue(LiveTrackingState.inactive());
+    }
+
+    /** Immediately quiesces any running service instance, clears static state, and stops the service. */
+    public static void forceQuiesceNow(@Nullable Context context) {
+        resetStaticRuntimeState();
+        TripTrackingService running = sRunningInstance.get();
+        if (running != null) {
+            running.forceQuiesceInstance();
+        }
+        if (context != null) {
+            try {
+                Context appCtx = context.getApplicationContext();
+                appCtx.stopService(new Intent(appCtx, TripTrackingService.class));
+            } catch (RuntimeException ignored) {
+                // Service may already be stopped or blocked in isolated test environments.
+            }
+        }
+    }
+
+    /**
+     * Testable write guard ensuring late GPS sample callbacks captured before a reset or restore
+     * cannot persist stale rows into Room after the lifecycle generation has advanced.
+     */
+    @VisibleForTesting
+    public static boolean persistSampleIfActive(long capturedGeneration,
+                                                long tripId,
+                                                double latitude,
+                                                double longitude,
+                                                double speedKmh,
+                                                float accuracyMeters,
+                                                long sampleTimeMs,
+                                                boolean accepted) {
+        if (tripId <= 0 || !AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGeneration)) {
+            return false;
+        }
+        if (!RepositoryProvider.isInitialized()) {
+            return false;
+        }
+        RepositoryProvider.get().getTrips().appendSampleSync(
+                tripId, latitude, longitude, speedKmh, accuracyMeters, sampleTimeMs, accepted);
+        return true;
+    }
 
     public static LiveData<LiveTrackingState> getLiveState() {
         return LIVE_STATE;
@@ -171,7 +223,7 @@ public class TripTrackingService extends Service {
 
     /** Starts an explicit manual GPS trip immediately (unchanged workflow, never enters confirmation). */
     public static void startTrip(Context context, long vehicleId, String trackingSource) {
-        if (context == null) return;
+        if (context == null || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return;
         Intent intent = new Intent(context, TripTrackingService.class);
         intent.setAction(ACTION_START_TRIP);
         intent.putExtra(EXTRA_VEHICLE_ID, vehicleId);
@@ -184,7 +236,7 @@ public class TripTrackingService extends Service {
 
     /** Starts persistent background automatic monitoring (called on user opt-in or foreground app open). */
     public static boolean startPersistentMonitoring(Context context) {
-        if (context == null) return false;
+        if (context == null || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return false;
         Context appCtx = context.getApplicationContext();
         RepositoryProvider.init(appCtx);
         if (!RepositoryProvider.get().getSettings().isAutoTripTracking()) {
@@ -222,7 +274,7 @@ public class TripTrackingService extends Service {
 
     /** Starts high-accuracy speed-verification monitoring immediately upon probable movement. */
     public static boolean startAutoMonitor(Context context, long vehicleId, AutoDriveDetector.ActivityState initialState) {
-        if (context == null) return false;
+        if (context == null || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return false;
         Intent intent = new Intent(context, TripTrackingService.class);
         intent.setAction(ACTION_START_AUTO_MONITOR);
         intent.putExtra(EXTRA_VEHICLE_ID, vehicleId);
@@ -249,7 +301,7 @@ public class TripTrackingService extends Service {
      * keeping persistent background monitoring active without requiring manual trip clicks.
      */
     public static void startAutoMonitorIfEligible(Context context) {
-        if (context == null) return;
+        if (context == null || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return;
         Context appCtx = context.getApplicationContext();
         RepositoryProvider.init(appCtx);
         if (!RepositoryProvider.get().getSettings().isAutoTripTracking()) return;
@@ -265,7 +317,7 @@ public class TripTrackingService extends Service {
     }
 
     public static void sendActivityUpdate(Context context, AutoDriveDetector.ActivityState state) {
-        if (context == null || state == null) return;
+        if (context == null || state == null || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return;
         if (sCurrentPhase == TrackingPhase.IDLE) return;
         Intent intent = new Intent(context, TripTrackingService.class);
         intent.setAction(ACTION_ACTIVITY_UPDATE);
@@ -276,7 +328,7 @@ public class TripTrackingService extends Service {
     }
 
     public static void sendCandidateDecision(Context context, String action, long tripId) {
-        if (context == null || action == null) return;
+        if (context == null || action == null || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return;
         Intent intent = new Intent(context, TripTrackingService.class);
         intent.setAction(action);
         intent.putExtra(EXTRA_TRIP_ID, tripId);
@@ -286,7 +338,7 @@ public class TripTrackingService extends Service {
     }
 
     public static void confirmCandidateWithVehicle(Context context, long tripId, long selectedVehicleId) {
-        if (context == null || tripId <= 0) return;
+        if (context == null || tripId <= 0 || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return;
         Intent intent = new Intent(context, TripTrackingService.class);
         intent.setAction(ACTION_CONFIRM_CANDIDATE);
         intent.putExtra(EXTRA_TRIP_ID, tripId);
@@ -297,7 +349,8 @@ public class TripTrackingService extends Service {
     }
 
     public static void notifySelectedVehicleChanged(Context context, long selectedVehicleId) {
-        if (context == null || sCurrentPhase == TrackingPhase.IDLE) return;
+        if (context == null || sCurrentPhase == TrackingPhase.IDLE
+                || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return;
         Intent intent = new Intent(context, TripTrackingService.class);
         intent.setAction(ACTION_SYNC_SELECTED_VEHICLE);
         intent.putExtra(EXTRA_SELECTED_VEHICLE_ID, selectedVehicleId);
@@ -313,8 +366,10 @@ public class TripTrackingService extends Service {
         context.startService(intent);
     }
 
+    private final Object locationLock = new Object();
     private FusedLocationProviderClient fusedClient;
     private LocationCallback locationCallback;
+    private volatile long sessionGeneration = 0L;
     private TrackingStateMachine.GpsPowerProfile currentGpsProfile = TrackingStateMachine.GpsPowerProfile.NONE;
     private boolean manualGpsProfileActive = false;
     private final StationDwellDetector dwellDetector = new StationDwellDetector();
@@ -354,6 +409,7 @@ public class TripTrackingService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        sRunningInstance = new WeakReference<>(this);
         RepositoryProvider.init(this);
         NotificationHelper.ensureChannels(this);
         fusedClient = LocationServices.getFusedLocationProviderClient(this);
@@ -368,6 +424,10 @@ public class TripTrackingService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (!AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) {
+            forceQuiesceInstance();
+            return START_NOT_STICKY;
+        }
         if (intent == null) {
             // System-initiated START_STICKY process recreation: reconstruct persisted state safely.
             return recoverPersistedMonitoringSession();
@@ -484,6 +544,12 @@ public class TripTrackingService extends Service {
     }
 
     private int recoverPersistedMonitoringSession() {
+        if (!AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) {
+            forceQuiesceInstance();
+            return START_NOT_STICKY;
+        }
+        sessionGeneration = AppLifecycleQuiesceCoordinator.currentGeneration();
+        final long capturedGen = sessionGeneration;
         SettingsRepository settings = RepositoryProvider.get().getSettings();
         if (!settings.isAutoTripTracking()) {
             stateMachine.disableMonitoring();
@@ -519,10 +585,17 @@ public class TripTrackingService extends Service {
         final String persistedWatchVehicleName = settings.getStationWatchVehicleName();
 
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                return;
+            }
             Vehicle latestSelected = RepositoryProvider.get().getVehicles().getActiveVehicleSync();
             Vehicle monitoringVeh = latestSelected != null ? latestSelected : resolveVehicleSync(persistedVehId);
             if (monitoringVeh == null) {
-                MainThreadHelper.post(this::abortToIdle);
+                MainThreadHelper.post(() -> {
+                    if (AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                        abortToIdle();
+                    }
+                });
                 return;
             }
             TripEntity existingActive = RepositoryProvider.get().getDatabase().tripDao().getActiveTripSync();
@@ -533,6 +606,9 @@ public class TripTrackingService extends Service {
                     ? resolveVehicleSync(existingActive.vehicleId) : null;
 
             MainThreadHelper.post(() -> {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                    return;
+                }
                 monitoringVehicleId = monitoringVeh.getVehicleId();
                 monitoringVehicleName = monitoringVeh.getDisplayName();
                 trackingSource = TripRepository.SOURCE_AUTO_GPS;
@@ -631,7 +707,10 @@ public class TripTrackingService extends Service {
     }
 
     private void handleSyncSelectedVehicle(long selectedVehicleId) {
+        final long capturedGen = sessionGeneration;
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             Vehicle latest = selectedVehicleId > 0
                     ? RepositoryProvider.get().getVehicles().getVehicleByIdSync(selectedVehicleId)
                     : RepositoryProvider.get().getVehicles().getActiveVehicleSync();
@@ -640,6 +719,7 @@ public class TripTrackingService extends Service {
             }
             Vehicle resolved = latest;
             MainThreadHelper.post(() -> {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 if (resolved != null) {
                     // Only updates the selected monitoring vehicle for FUTURE candidate trips.
                     // Never mutates confirmedTripVehicleId, candidateSuggestedVehicleId, or stationWatchVehicleId.
@@ -652,6 +732,8 @@ public class TripTrackingService extends Service {
     }
 
     private void beginManualTripSession(long requestedVehicleId, String requestedSource) {
+        sessionGeneration = AppLifecycleQuiesceCoordinator.currentGeneration();
+        final long capturedGen = sessionGeneration;
         setPhase(TrackingPhase.MANUAL_ACTIVE);
         trackingSource = requestedSource != null ? requestedSource : TripRepository.SOURCE_MANUAL_GPS;
         startedAtMs = System.currentTimeMillis();
@@ -672,6 +754,7 @@ public class TripTrackingService extends Service {
         RepositoryProvider.get().getSettings().clearStationWatchContext();
 
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             Vehicle v = resolveVehicleSync(requestedVehicleId);
             if (v == null) {
                 abortToIdle();
@@ -683,6 +766,7 @@ public class TripTrackingService extends Service {
                 abortToIdle();
                 return;
             }
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             activeTripId = started.getTripId();
             sActiveTripId = started.getTripId();
             confirmedTripVehicleId = v.getVehicleId();
@@ -690,11 +774,17 @@ public class TripTrackingService extends Service {
             candidateSuggestedVehicleId = -1L;
             candidateSuggestedVehicleName = "";
             publishLiveState(false);
-            MainThreadHelper.post(this::startManualLocationUpdates);
+            MainThreadHelper.post(() -> {
+                if (AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                    startManualLocationUpdates();
+                }
+            });
         });
     }
 
     private void beginIdleMonitoringSession(long requestedVehicleId) {
+        sessionGeneration = AppLifecycleQuiesceCoordinator.currentGeneration();
+        final long capturedGen = sessionGeneration;
         long now = System.currentTimeMillis();
         stateMachine.enableMonitoring();
         setPhase(TrackingPhase.AUTO_MONITORING);
@@ -718,8 +808,10 @@ public class TripTrackingService extends Service {
                 "Persistent background monitoring active", now);
 
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             Vehicle v = resolveVehicleSync(requestedVehicleId);
             MainThreadHelper.post(() -> {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 if (v != null) {
                     monitoringVehicleId = v.getVehicleId();
                     monitoringVehicleName = v.getDisplayName();
@@ -732,6 +824,8 @@ public class TripTrackingService extends Service {
     }
 
     private void beginAutoMonitoring(long requestedVehicleId, AutoDriveDetector.ActivityState initialState) {
+        sessionGeneration = AppLifecycleQuiesceCoordinator.currentGeneration();
+        final long capturedGen = sessionGeneration;
         long now = System.currentTimeMillis();
         autoDriveDetector.restoreCooldownUntilMs(sRejectionCooldownUntilMs);
         autoDriveDetector.resetCandidateStreak();
@@ -773,19 +867,26 @@ public class TripTrackingService extends Service {
                 "Entered high-accuracy vehicle candidate evaluation", now);
 
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             Vehicle v = resolveVehicleSync(requestedVehicleId);
             if (v == null) {
                 if (settings.isAutoTripTracking()) {
-                    MainThreadHelper.post(this::transitionToIdleMonitoring);
+                    MainThreadHelper.post(() -> {
+                        if (AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                            transitionToIdleMonitoring();
+                        }
+                    });
                 } else {
                     abortToIdle();
                 }
                 return;
             }
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             monitoringVehicleId = v.getVehicleId();
             monitoringVehicleName = v.getDisplayName();
             persistStateSnapshot(settings);
             MainThreadHelper.post(() -> {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 timingTracker.reset();
                 timingTracker.markActivityTransition(initialState != null ? initialState.name() : "UNKNOWN", now);
                 lastIdleSample = null;
@@ -883,49 +984,59 @@ public class TripTrackingService extends Service {
                     System.currentTimeMillis());
             return;
         }
-        if (locationCallback != null && currentGpsProfile == profileTag && !manualGpsProfileActive) {
-            return;
-        }
-        if (locationCallback != null) {
-            stopLocationUpdates();
-        }
-        currentGpsProfile = profileTag;
-        LocationRequest req = new LocationRequest.Builder(priority, intervalMs)
-                .setMinUpdateIntervalMillis(minIntervalMs)
-                .setMinUpdateDistanceMeters(minDistanceM)
-                .build();
+        synchronized (locationLock) {
+            if (locationCallback != null && currentGpsProfile == profileTag && !manualGpsProfileActive) {
+                return;
+            }
+            if (locationCallback != null) {
+                stopLocationUpdates();
+            }
+            currentGpsProfile = profileTag;
+            LocationRequest req = new LocationRequest.Builder(priority, intervalMs)
+                    .setMinUpdateIntervalMillis(minIntervalMs)
+                    .setMinUpdateDistanceMeters(minDistanceM)
+                    .build();
 
-        locationCallback = new LocationCallback() {
-            @Override
-            public void onLocationResult(@NonNull LocationResult result) {
-                for (Location loc : result.getLocations()) {
-                    if (loc != null) {
-                        handleIncomingLocation(loc);
+            locationCallback = new LocationCallback() {
+                @Override
+                public void onLocationResult(@NonNull LocationResult result) {
+                    if (!AppLifecycleQuiesceCoordinator.isGenerationActive(sessionGeneration)) {
+                        return;
+                    }
+                    for (Location loc : result.getLocations()) {
+                        if (loc != null) {
+                            handleIncomingLocation(loc);
+                        }
                     }
                 }
-            }
-        };
+            };
 
-        try {
-            fusedClient.requestLocationUpdates(req, locationCallback, Looper.getMainLooper());
-            AutoDriveDiagnostics.recordTrackingLifecycle(
-                    stateMachine.getState().name(), profileTag.name(),
-                    String.format(Locale.US, "GPS interval=%dms min=%dms dist=%.0fm",
-                            intervalMs, minIntervalMs, minDistanceM),
-                    System.currentTimeMillis());
-        } catch (SecurityException ex) {
-            AutoDriveDiagnostics.recordServiceStartError(
-                    "SecurityException requesting location updates: " + ex.getMessage(),
-                    System.currentTimeMillis());
-            publishLiveState(true);
+            try {
+                fusedClient.requestLocationUpdates(req, locationCallback, Looper.getMainLooper());
+                AutoDriveDiagnostics.recordTrackingLifecycle(
+                        stateMachine.getState().name(), profileTag.name(),
+                        String.format(Locale.US, "GPS interval=%dms min=%dms dist=%.0fm",
+                                intervalMs, minIntervalMs, minDistanceM),
+                        System.currentTimeMillis());
+            } catch (SecurityException ex) {
+                AutoDriveDiagnostics.recordServiceStartError(
+                        "SecurityException requesting location updates: " + ex.getMessage(),
+                        System.currentTimeMillis());
+                publishLiveState(true);
+            }
         }
     }
 
     private void requestImmediateCurrentFix() {
-        if (fusedClient == null || !hasLocationPermission()) return;
+        final long capturedGen = sessionGeneration;
+        if (fusedClient == null || !hasLocationPermission()
+                || !AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
         try {
             fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
                     .addOnSuccessListener(loc -> {
+                        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                            return;
+                        }
                         if (loc != null && phase == TrackingPhase.AUTO_MONITORING
                                 && stateMachine.getState() == TrackingStateMachine.MonitoringState.VEHICLE_CANDIDATE) {
                             handleIncomingLocation(loc);
@@ -960,7 +1071,8 @@ public class TripTrackingService extends Service {
     }
 
     private void handleIncomingLocation(@NonNull Location loc) {
-        if (phase == TrackingPhase.IDLE) return;
+        final long capturedGen = sessionGeneration;
+        if (phase == TrackingPhase.IDLE || !AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
 
         long wallNow = System.currentTimeMillis();
         long fixTimeMs = loc.getTime() > 0 ? loc.getTime() : wallNow;
@@ -993,8 +1105,8 @@ public class TripTrackingService extends Service {
 
         final long tripForSample = activeTripId;
         PitStopDatabase.DB_EXECUTOR.execute(() ->
-                RepositoryProvider.get().getTrips().appendSampleSync(
-                        tripForSample, candidate.latitude, candidate.longitude,
+                persistSampleIfActive(
+                        capturedGen, tripForSample, candidate.latitude, candidate.longitude,
                         speedKmh, accuracy, sampleTimeMs, eval.accepted
                 ));
 
@@ -1014,9 +1126,11 @@ public class TripTrackingService extends Service {
             if (phase == TrackingPhase.AUTO_CANDIDATE) {
                 final double snapDist = accumulatedDistanceKm;
                 final double snapAvg = speedSamples > 0 ? (speedSumKmh / speedSamples) : 0.0;
-                PitStopDatabase.DB_EXECUTOR.execute(() ->
-                        RepositoryProvider.get().getTrips().updateProvisionalTripProgressSync(
-                                tripForSample, snapDist, snapAvg));
+                PitStopDatabase.DB_EXECUTOR.execute(() -> {
+                    if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
+                    RepositoryProvider.get().getTrips().updateProvisionalTripProgressSync(
+                            tripForSample, snapDist, snapAvg);
+                });
             }
             updateTrackingNotification();
             publishLiveState(false);
@@ -1152,11 +1266,14 @@ public class TripTrackingService extends Service {
     }
 
     private void promoteMonitoringToCandidate() {
+        final long capturedGen = sessionGeneration;
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
         creatingCandidate = true;
         final ProvisionalTripBuffer.PromotionSnapshot snap = provisionalBuffer.drainForCandidatePromotion();
         final long startMs = snap.startedAtMs > 0 ? snap.startedAtMs : System.currentTimeMillis();
 
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             // Lightweight single-query summary avoids N-vehicle KPI/fuel hydration latency
             VehicleRepository.LightweightVehicleSummary summary =
                     RepositoryProvider.get().getVehicles().getLightweightActiveVehicleSummarySync();
@@ -1166,6 +1283,7 @@ public class TripTrackingService extends Service {
                         -1L, "candidate_create_failed_no_vehicle", TrackingPhase.AUTO_MONITORING.name(),
                         System.currentTimeMillis());
                 MainThreadHelper.post(() -> {
+                    if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                     creatingCandidate = false;
                     resetMonitorBuffers();
                     abortToIdle();
@@ -1175,6 +1293,7 @@ public class TripTrackingService extends Service {
             final long suggestedVehId = summary.activeVehicleId;
             final String suggestedVehName = summary.activeVehicleName;
 
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             Trip candidateTrip = RepositoryProvider.get().getTrips()
                     .startCandidateTripSync(suggestedVehId, "GPS Origin", startMs);
             if (candidateTrip == null) {
@@ -1182,6 +1301,7 @@ public class TripTrackingService extends Service {
                         -1L, "candidate_create_failed", TrackingPhase.AUTO_MONITORING.name(),
                         System.currentTimeMillis());
                 MainThreadHelper.post(() -> {
+                    if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                     creatingCandidate = false;
                     resetMonitorBuffers();
                     abortToIdle();
@@ -1195,21 +1315,31 @@ public class TripTrackingService extends Service {
                     System.currentTimeMillis());
             List<LocationSample> domainPts = new ArrayList<>();
             for (ProvisionalTripBuffer.BufferedSample bf : snap.samples) {
-                RepositoryProvider.get().getTrips().appendSampleSync(
-                        newTripId, bf.latitude, bf.longitude, bf.speedKmh, bf.accuracyMeters, bf.timestampMs, true);
+                if (!persistSampleIfActive(
+                        capturedGen, newTripId, bf.latitude, bf.longitude,
+                        bf.speedKmh, bf.accuracyMeters, bf.timestampMs, true)) {
+                    return;
+                }
                 domainPts.add(new LocationSample(domainPts.size() + 1L, newTripId, bf.latitude, bf.longitude,
                         bf.speedKmh, bf.accuracyMeters, LocalDateTime.now(), true));
             }
             double avg = snap.speedSampleCount > 0 ? (snap.speedSumKmh / snap.speedSampleCount) : 0.0;
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             RepositoryProvider.get().getTrips().updateProvisionalTripProgressSync(
                     newTripId, snap.totalDistanceKm, avg);
 
             MainThreadHelper.post(() -> {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                    provisionalBuffer.clear();
+                    return;
+                }
                 creatingCandidate = false;
                 if (phase != TrackingPhase.AUTO_MONITORING) {
                     provisionalBuffer.clear();
-                    PitStopDatabase.DB_EXECUTOR.execute(() ->
-                            RepositoryProvider.get().getTrips().discardCandidateTripSync(newTripId));
+                    PitStopDatabase.DB_EXECUTOR.execute(() -> {
+                        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
+                        RepositoryProvider.get().getTrips().discardCandidateTripSync(newTripId);
+                    });
                     return;
                 }
                 setPhase(TrackingPhase.AUTO_CANDIDATE);
@@ -1255,11 +1385,15 @@ public class TripTrackingService extends Service {
                     final double updatedAvg = speedSamples > 0 ? (speedSumKmh / speedSamples) : 0.0;
                     final List<ProvisionalTripBuffer.BufferedSample> inFlightCopy = new ArrayList<>(inFlight);
                     PitStopDatabase.DB_EXECUTOR.execute(() -> {
+                        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                         for (ProvisionalTripBuffer.BufferedSample extra : inFlightCopy) {
-                            RepositoryProvider.get().getTrips().appendSampleSync(
-                                    newTripId, extra.latitude, extra.longitude,
-                                    extra.speedKmh, extra.accuracyMeters, extra.timestampMs, true);
+                            if (!persistSampleIfActive(
+                                    capturedGen, newTripId, extra.latitude, extra.longitude,
+                                    extra.speedKmh, extra.accuracyMeters, extra.timestampMs, true)) {
+                                return;
+                            }
                         }
+                        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                         RepositoryProvider.get().getTrips().updateProvisionalTripProgressSync(
                                 newTripId, updatedDist, updatedAvg);
                     });
@@ -1316,11 +1450,14 @@ public class TripTrackingService extends Service {
     }
 
     private void handleConfirmCandidate(long targetTripId, long selectedVehicleId) {
+        final long capturedGen = sessionGeneration;
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
         NotificationHelper.cancelAutoDrivePromptNotification(this, targetTripId);
         candidatePromptPending = false;
         if (targetTripId <= 0) return;
 
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             VehicleRepository vehRepo = RepositoryProvider.get().getVehicles();
             List<Vehicle> activeGarage = vehRepo.getGarageVehiclesSync();
             VehicleAssociationPolicy.VehicleSelectionMode mode =
@@ -1334,6 +1471,7 @@ public class TripTrackingService extends Service {
                 if (mode == VehicleAssociationPolicy.VehicleSelectionMode.MULTIPLE_VEHICLES) {
                     // Multi-vehicle policy: never auto-confirm without explicit user selection
                     MainThreadHelper.post(() -> {
+                        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                         Intent chooseIntent = new Intent(this, AutoTripVehicleConfirmationActivity.class);
                         chooseIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                         chooseIntent.putExtra(Constants.EXTRA_TRIP_ID, targetTripId);
@@ -1347,6 +1485,7 @@ public class TripTrackingService extends Service {
                         : VehicleAssociationPolicy.VehicleResolutionResult.notFound(-1L);
                 if (!VehicleAssociationPolicy.shouldBypassVehicleChooser(activeGarage.size(), origRes.status)) {
                     MainThreadHelper.post(() -> {
+                        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                         Intent chooseIntent = new Intent(this, AutoTripVehicleConfirmationActivity.class);
                         chooseIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                         chooseIntent.putExtra(Constants.EXTRA_TRIP_ID, targetTripId);
@@ -1357,6 +1496,7 @@ public class TripTrackingService extends Service {
                 effectiveVehicleId = activeGarage.get(0).getVehicleId();
             }
 
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             final long chosenVehicleId = effectiveVehicleId;
             TripRepository trips = RepositoryProvider.get().getTrips();
             if (phase == TrackingPhase.AUTO_CANDIDATE && activeTripId == targetTripId) {
@@ -1373,6 +1513,7 @@ public class TripTrackingService extends Service {
                         System.currentTimeMillis());
 
                 MainThreadHelper.post(() -> {
+                    if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                     if (phase == TrackingPhase.AUTO_CANDIDATE && activeTripId == targetTripId) {
                         confirmedTripVehicleId = lockedVehicleId;
                         confirmedTripVehicleName = confirmedName;
@@ -1407,8 +1548,11 @@ public class TripTrackingService extends Service {
                 targetTripId, "user_rejected_no", TrackingPhase.IDLE.name(), now);
 
         if (targetTripId > 0) {
-            PitStopDatabase.DB_EXECUTOR.execute(() ->
-                    RepositoryProvider.get().getTrips().discardCandidateTripSync(targetTripId));
+            final long capturedGen = sessionGeneration;
+            PitStopDatabase.DB_EXECUTOR.execute(() -> {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
+                RepositoryProvider.get().getTrips().discardCandidateTripSync(targetTripId);
+            });
         }
         if (RepositoryProvider.get().getSettings().isAutoTripTracking()) {
             transitionToIdleMonitoring();
@@ -1470,7 +1614,9 @@ public class TripTrackingService extends Service {
         LIVE_STATE.postValue(LiveTrackingState.inactive());
 
         if (tripToFinalize > 0) {
+            final long capturedGen = sessionGeneration;
             PitStopDatabase.DB_EXECUTOR.execute(() -> {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 if (prevPhase == TrackingPhase.AUTO_CONFIRMED) {
                     RepositoryProvider.get().getTrips()
                             .completeTripSync(tripToFinalize, dist, "Trip Destination", avgSpeed);
@@ -1478,7 +1624,11 @@ public class TripTrackingService extends Service {
                     RepositoryProvider.get().getTrips()
                             .finalizeAsPendingConfirmationSync(tripToFinalize, dist, "Trip Destination", avgSpeed);
                 }
-                MainThreadHelper.post(() -> enterPostTripMonitoringOrStop(keepMonitoring));
+                MainThreadHelper.post(() -> {
+                    if (AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                        enterPostTripMonitoringOrStop(keepMonitoring);
+                    }
+                });
             });
         } else {
             enterPostTripMonitoringOrStop(keepMonitoring);
@@ -1501,9 +1651,12 @@ public class TripTrackingService extends Service {
         applyPowerProfileForState();
         persistStateSnapshot(RepositoryProvider.get().getSettings());
         updateMonitoringNotification();
+        final long capturedGen = sessionGeneration;
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             Vehicle latestSelected = RepositoryProvider.get().getVehicles().getActiveVehicleSync();
             MainThreadHelper.post(() -> {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 if (latestSelected != null) {
                     monitoringVehicleId = latestSelected.getVehicleId();
                     monitoringVehicleName = latestSelected.getDisplayName();
@@ -1591,7 +1744,9 @@ public class TripTrackingService extends Service {
         }
 
         final StationLookupProvider.StationInfo triggered = res.triggeredStation;
+        final long capturedGen = sessionGeneration;
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             PetrolStationEntity dbStation = RepositoryProvider.get().getDatabase()
                     .petrolStationDao().getByPlaceIdSync(triggered.placeId);
             Long dbStationId = dbStation != null ? dbStation.stationId : null;
@@ -1620,11 +1775,12 @@ public class TripTrackingService extends Service {
                     stationCtx.tripId,
                     wallNow,
                     false);
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             settings.savePendingStationEvent(event);
 
             NotificationHelper.NotificationPostResult postRes =
                     NotificationHelper.postStationPromptNotification(this, triggered, event);
-            if (postRes.posted) {
+            if (postRes.posted && AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
                 settings.setLastStationPrompt(triggered.placeId, wallNow);
             }
         });
@@ -1680,7 +1836,9 @@ public class TripTrackingService extends Service {
         LIVE_STATE.postValue(LiveTrackingState.inactive());
 
         if (tripToClose > 0) {
+            final long capturedGen = sessionGeneration;
             PitStopDatabase.DB_EXECUTOR.execute(() -> {
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
                 if (prevPhase == TrackingPhase.AUTO_CANDIDATE) {
                     RepositoryProvider.get().getTrips()
                             .finalizeAsPendingConfirmationSync(tripToClose, dist, "Trip Destination", avgSpeed);
@@ -1688,7 +1846,11 @@ public class TripTrackingService extends Service {
                     RepositoryProvider.get().getTrips()
                             .completeTripSync(tripToClose, dist, "Trip Destination", avgSpeed);
                 }
-                MainThreadHelper.post(() -> enterPostTripMonitoringOrStop(keepMonitoring));
+                MainThreadHelper.post(() -> {
+                    if (AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                        enterPostTripMonitoringOrStop(keepMonitoring);
+                    }
+                });
             });
         } else {
             enterPostTripMonitoringOrStop(keepMonitoring);
@@ -1719,12 +1881,72 @@ public class TripTrackingService extends Service {
         });
     }
 
+    /**
+     * Immediately stops tracking and clears all in-memory session/vehicle/buffer state
+     * without saving or completing any in-flight trip and without touching persisted user settings.
+     */
+    void forceQuiesceInstance() {
+        sessionGeneration = 0L;
+        creatingCandidate = false;
+        setPhase(TrackingPhase.IDLE);
+        activeTripId = -1L;
+        sActiveTripId = -1L;
+        monitoringVehicleId = -1L;
+        monitoringVehicleName = "";
+        candidateSuggestedVehicleId = -1L;
+        candidateSuggestedVehicleName = "";
+        confirmedTripVehicleId = -1L;
+        confirmedTripVehicleName = "";
+        stationWatchTripId = -1L;
+        stationWatchVehicleId = -1L;
+        stationWatchVehicleName = "";
+        startedAtMs = 0L;
+        monitorStartedAtMs = 0L;
+        stationaryEnteredAtMs = 0L;
+        accumulatedDistanceKm = 0.0;
+        currentSpeedKmh = 0.0;
+        speedSumKmh = 0.0;
+        speedSamples = 0;
+        candidatePromptPending = false;
+        promptDispatchedForTripId = -1L;
+        lastAcceptedSample = null;
+        lastIdleSample = null;
+        synchronized (acceptedPoints) {
+            acceptedPoints.clear();
+        }
+        provisionalBuffer.clear();
+        dwellDetector.resetCurrentDwell();
+        autoDriveDetector.resetCandidateStreak();
+        autoDriveDetector.resetStationaryTimer();
+        autoDriveDetector.restoreCooldownUntilMs(0L);
+        timingTracker.reset();
+        stateMachine.disableMonitoring();
+        if (stationLookup instanceof OverpassStationLookupProvider) {
+            ((OverpassStationLookupProvider) stationLookup).clearInMemoryCache();
+        }
+        stopLocationUpdates();
+        LIVE_STATE.postValue(LiveTrackingState.inactive());
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        } catch (Throwable ignored) {}
+        try {
+            stopSelf();
+        } catch (Throwable ignored) {}
+    }
+
     private void stopLocationUpdates() {
-        manualGpsProfileActive = false;
-        currentGpsProfile = TrackingStateMachine.GpsPowerProfile.NONE;
-        if (fusedClient != null && locationCallback != null) {
-            fusedClient.removeLocationUpdates(locationCallback);
-            locationCallback = null;
+        synchronized (locationLock) {
+            manualGpsProfileActive = false;
+            currentGpsProfile = TrackingStateMachine.GpsPowerProfile.NONE;
+            if (locationCallback != null) {
+                LocationCallback cb = locationCallback;
+                locationCallback = null;
+                if (fusedClient != null) {
+                    try {
+                        fusedClient.removeLocationUpdates(cb);
+                    } catch (RuntimeException ignored) {}
+                }
+            }
         }
     }
 
@@ -1786,6 +2008,7 @@ public class TripTrackingService extends Service {
     }
 
     private void updateMonitoringNotification() {
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(sessionGeneration)) return;
         if (!NotificationHelper.hasNotificationPermission(this)) return;
         TrackingStateMachine.MonitoringState ms = stateMachine.getState();
         String body;
@@ -1808,6 +2031,7 @@ public class TripTrackingService extends Service {
     }
 
     private void updateTrackingNotification() {
+        if (!AppLifecycleQuiesceCoordinator.isGenerationActive(sessionGeneration)) return;
         if (!NotificationHelper.hasNotificationPermission(this)) return;
         long elapsedSec = startedAtMs > 0 ? Math.max(0L, (System.currentTimeMillis() - startedAtMs) / 1000L) : 0L;
         long mins = Math.max(0L, elapsedSec / 60L);
@@ -1881,6 +2105,9 @@ public class TripTrackingService extends Service {
 
     @Override
     public void onDestroy() {
+        if (sRunningInstance.get() == this) {
+            sRunningInstance = new WeakReference<>(null);
+        }
         stopLocationUpdates();
         sCurrentPhase = TrackingPhase.IDLE;
         sActiveTripId = -1L;

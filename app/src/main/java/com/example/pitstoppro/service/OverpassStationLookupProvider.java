@@ -92,9 +92,18 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
         };
     }
 
+    public void clearInMemoryCache() {
+        cachedOsmStations.clear();
+        liveApiSucceeded = false;
+        lastLookupStatus = "OpenStreetMap Overpass ready (awaiting location refresh)";
+        activeSourceLabel = "Offline Cache (OpenStreetMap)";
+    }
+
     private void hydrateOsmCacheFromRoom() {
         if (appContext == null || !RepositoryProvider.isInitialized()) return;
+        final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) return;
             List<PetrolStationEntity> rows = RepositoryProvider.get().getDatabase()
                     .petrolStationDao().getAllStationsSync();
             for (PetrolStationEntity e : rows) {
@@ -175,12 +184,16 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
     @Override
     public void refreshNearbyStationsAsync(double latitude, double longitude,
                                            double radiusMeters, long nowMillis) {
+        if (!AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) {
+            return;
+        }
         if (!cachePolicy.shouldRefresh(latitude, longitude, nowMillis, !cachedOsmStations.isEmpty())) {
             return;
         }
         if (!queryInFlight.compareAndSet(false, true)) {
             return;
         }
+        final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
         final String query;
         try {
             int r = radiusMeters > 0 ? (int) Math.round(radiusMeters) : OverpassStationParser.DEFAULT_RADIUS_METERS;
@@ -206,6 +219,9 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
                     return;
                 }
 
+                if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                    return;
+                }
                 mergeIntoCache(parsed.stations);
                 cachePolicy.markSuccess(latitude, longitude, doneAt);
                 liveApiSucceeded = true;
@@ -213,7 +229,7 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
                 lastLookupStatus = "Overpass live success (" + parsed.stations.size() + " stations)";
                 AutoDriveDiagnostics.recordStationLookup(
                         getProviderName(), true, parsed.stations.size(), "", doneAt);
-                persistStationsToRoom(parsed.stations);
+                persistStationsToRoom(parsed.stations, capturedGen);
             } catch (IOException ex) {
                 String msg = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
                 handleFailure("Network/Timeout: " + msg, nowMillis);
@@ -250,11 +266,14 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
         }
     }
 
-    private void persistStationsToRoom(List<StationInfo> list) {
+    private void persistStationsToRoom(List<StationInfo> list, long capturedGen) {
         if (appContext == null || list == null || list.isEmpty() || !RepositoryProvider.isInitialized()) {
             return;
         }
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
+            if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
+                return;
+            }
             for (StationInfo s : list) {
                 PetrolStationEntity entity = new PetrolStationEntity();
                 entity.placeId = s.placeId;
