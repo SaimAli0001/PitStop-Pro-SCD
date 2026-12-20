@@ -55,7 +55,7 @@ public class Vehicle {
     }
 
     public boolean updateOdometer(double km) {
-        if (km < 0) return false;
+        if (!Double.isFinite(km) || km < 0) return false;
         this.currentOdometerKm = km;
         return true;
     }

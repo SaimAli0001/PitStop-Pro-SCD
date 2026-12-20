@@ -256,6 +256,9 @@ public class VehicleController {
         } catch (NumberFormatException ex) {
             return "Enter a valid numeric odometer reading.";
         }
+        if (!Double.isFinite(odo)) {
+            return "Enter a valid numeric odometer reading.";
+        }
         if (odo < 0) {
             return "Odometer reading cannot be negative.";
         }
@@ -329,7 +332,7 @@ public class VehicleController {
     }
 
     public boolean correctOdometer(Vehicle vehicle, double newOdometerKm) {
-        if (vehicle == null || newOdometerKm < 0) return false;
+        if (vehicle == null || !Double.isFinite(newOdometerKm) || newOdometerKm < 0) return false;
         if (RepositoryProvider.isInitialized()) {
             boolean ok = RepositoryProvider.get().getVehicles()
                     .correctOdometerSync(vehicle.getVehicleId(), newOdometerKm, "Manual profile correction");

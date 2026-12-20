@@ -30,6 +30,13 @@ public final class AiApiClient {
         return service;
     }
 
+    @VisibleForTesting
+    public static void setServiceForTesting(AiApiService testService) {
+        synchronized (AiApiClient.class) {
+            service = testService;
+        }
+    }
+
     public static AiApiService createService(String baseUrl) {
         return createService(baseUrl, "");
     }

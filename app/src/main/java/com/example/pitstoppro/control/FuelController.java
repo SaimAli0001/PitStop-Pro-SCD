@@ -173,7 +173,8 @@ public class FuelController {
     }
 
     public double calculateLitres(double amountPkr, double pricePerLitre) {
-        if (amountPkr <= 0 || pricePerLitre <= 0) return 0.0;
+        if (!Double.isFinite(amountPkr) || !Double.isFinite(pricePerLitre)
+                || amountPkr <= 0 || pricePerLitre <= 0) return 0.0;
         return BigDecimal.valueOf(amountPkr)
                 .divide(BigDecimal.valueOf(pricePerLitre), 2, RoundingMode.HALF_UP)
                 .doubleValue();
