@@ -319,6 +319,26 @@ public final class BackupImportManager {
     public static RestoreResult restoreStagedBackupInternal(@NonNull Context context,
                                                             @NonNull StagedBackup staged,
                                                             @Nullable Runnable postInsertHookInTransaction) {
+        return restoreStagedBackupInternal(context, staged, null, postInsertHookInTransaction, null);
+    }
+
+    @VisibleForTesting
+    public static RestoreResult restoreStagedBackupInternal(@NonNull Context context,
+                                                            @NonNull StagedBackup staged,
+                                                            @Nullable Runnable preDbCommitHook,
+                                                            @Nullable Runnable postInsertHookInTransaction,
+                                                            @Nullable Runnable postCommitHook) {
+        return restoreStagedBackupInternal(
+                context, staged, preDbCommitHook, postInsertHookInTransaction, postCommitHook, null);
+    }
+
+    @VisibleForTesting
+    public static RestoreResult restoreStagedBackupInternal(@NonNull Context context,
+                                                            @NonNull StagedBackup staged,
+                                                            @Nullable Runnable preDbCommitHook,
+                                                            @Nullable Runnable postInsertHookInTransaction,
+                                                            @Nullable Runnable postCommitHook,
+                                                            @Nullable Runnable postCleanupHook) {
         if (!staged.valid || staged.payload == null) {
             cleanupStagedBackup(staged);
             return new RestoreResult(false, 0, 0,
@@ -329,12 +349,16 @@ public final class BackupImportManager {
         }
 
         Context appCtx = context.getApplicationContext();
+        PitStopDatabase db = null;
         File rollbackSnapshotFile = null;
         List<File> newlyCreatedMediaFiles = new ArrayList<>();
+        boolean dbCommitted = false;
+        int committedRecordCount = 0;
+        int committedMediaCount = 0;
         try {
             RepositoryProvider.init(appCtx);
             RepositoryProvider rp = RepositoryProvider.get();
-            PitStopDatabase db = rp.getDatabase();
+            db = rp.getDatabase();
 
             // 1. Snapshot current local data before touching the database.
             File stagingRoot = new File(appCtx.getCacheDir(), STAGING_ROOT_DIR);
@@ -376,34 +400,64 @@ public final class BackupImportManager {
             rewriteMediaReferences(restorePayload, restoredPhotoPaths, restoredReceiptPaths);
             sanitizeVehicleOnlyStationReferencesIfNeeded(restorePayload);
 
+            if (preDbCommitHook != null) {
+                preDbCommitHook.run();
+            }
+
             // 4. Atomic Room database replacement.
-            db.runInTransaction(() -> {
-                clearAllTablesInTransaction(db);
-                insertAllTablesInTransaction(db, restorePayload);
+            final PitStopDatabase commitDb = db;
+            commitDb.runInTransaction(() -> {
+                clearAllTablesInTransaction(commitDb);
+                insertAllTablesInTransaction(commitDb, restorePayload);
                 if (postInsertHookInTransaction != null) {
                     postInsertHookInTransaction.run();
                 }
             });
+            dbCommitted = true;
+            committedRecordCount = restorePayload.totalRecordCount();
+            committedMediaCount = restoredPhotoPaths.size() + restoredReceiptPaths.size();
 
             // 5. Commit succeeded: apply restored user preferences & clean up old obsolete media/temp files.
-            applyRestoredSettings(rp.getSettings(), restorePayload);
+            // Post-commit failures MUST NOT delete newlyCreatedMediaFiles because committed DB rows reference them.
+            try {
+                applyRestoredSettings(rp.getSettings(), restorePayload);
+                if (postCommitHook != null) {
+                    postCommitHook.run();
+                }
+            } catch (Exception postEx) {
+                String reason = postEx.getMessage() != null && !postEx.getMessage().trim().isEmpty()
+                        ? postEx.getMessage() : "Post-restore finalization failed.";
+                return new RestoreResult(
+                        false,
+                        committedRecordCount,
+                        committedMediaCount,
+                        "Backup database and media were restored, but post-restore finalization failed. (" + reason + ")");
+            }
 
+            Set<String> committedMediaPaths = safeCollectCommittedMediaPaths(commitDb);
             Set<String> newPathsSet = new HashSet<>();
             for (File f : newlyCreatedMediaFiles) {
-                newPathsSet.add(f.getAbsolutePath());
+                newPathsSet.add(normalizePath(f.getAbsolutePath()));
             }
-            for (File oldFile : previousPermanentMedia) {
-                if (!newPathsSet.contains(oldFile.getAbsolutePath())) {
-                    ImageLoadUtils.deleteFileByPath(oldFile.getAbsolutePath());
-                }
+            deleteUnreferencedMediaFiles(previousPermanentMedia, committedMediaPaths, newPathsSet);
+
+            if (postCleanupHook != null) {
+                postCleanupHook.run();
             }
 
-            int restoredMedia = restoredPhotoPaths.size() + restoredReceiptPaths.size();
-            return new RestoreResult(true, restorePayload.totalRecordCount(), restoredMedia, "");
+            return new RestoreResult(true, committedRecordCount, committedMediaCount, "");
         } catch (Exception ex) {
-            for (File created : newlyCreatedMediaFiles) {
-                ImageLoadUtils.deleteFileByPath(created.getAbsolutePath());
+            if (dbCommitted) {
+                String reason = ex.getMessage() != null && !ex.getMessage().trim().isEmpty()
+                        ? ex.getMessage() : "Post-restore processing or cleanup failed.";
+                return new RestoreResult(
+                        false,
+                        committedRecordCount,
+                        committedMediaCount,
+                        "Database restoration was committed, but post-restore processing or cleanup failed. (" + reason + ")");
             }
+            Set<String> committedMediaPaths = safeCollectCommittedMediaPaths(db);
+            deleteUnreferencedMediaFiles(newlyCreatedMediaFiles, committedMediaPaths, null);
             String reason = ex.getMessage() != null && !ex.getMessage().trim().isEmpty()
                     ? ex.getMessage() : "Database restoration failed.";
             return new RestoreResult(false, 0, 0, "Backup restore failed; previous data kept intact. (" + reason + ")");
@@ -831,6 +885,89 @@ public final class BackupImportManager {
                 out.write(buf, 0, len);
             }
             out.flush();
+        }
+    }
+
+    /**
+     * Collects canonical paths of all media files referenced by committed Room records.
+     * Returns {@code null} when the database is unavailable or lookup fails (unknown state)
+     * so callers fail safe and never authorize deletion without confirmed non-reference.
+     */
+    @Nullable
+    @VisibleForTesting
+    public static Set<String> safeCollectCommittedMediaPaths(@Nullable PitStopDatabase db) {
+        if (db == null) return null;
+        Set<String> paths = new HashSet<>();
+        try {
+            List<VehicleEntity> vehicles = db.vehicleDao().getAllVehiclesIncludingArchivedSync();
+            if (vehicles != null) {
+                for (VehicleEntity v : vehicles) {
+                    if (v != null && v.photoPath != null && !v.photoPath.trim().isEmpty()) {
+                        paths.add(normalizePath(v.photoPath));
+                    }
+                }
+            }
+            List<ReceiptDataEntity> receipts = db.receiptDao().getAllReceiptsSync();
+            if (receipts != null) {
+                for (ReceiptDataEntity r : receipts) {
+                    if (r != null && r.imagePath != null && !r.imagePath.trim().isEmpty()) {
+                        paths.add(normalizePath(r.imagePath));
+                    }
+                }
+            }
+            List<ExpenseEntity> expenses = db.expenseDao().getAllExpensesSync();
+            if (expenses != null) {
+                for (ExpenseEntity e : expenses) {
+                    if (e != null && e.receiptUri != null && !e.receiptUri.trim().isEmpty()) {
+                        paths.add(normalizePath(e.receiptUri));
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            return null;
+        }
+        return paths;
+    }
+
+    /**
+     * Deletes candidate files only when {@code committedMediaPaths} is non-null (confirmed lookup)
+     * and the normalized path is absent from both {@code committedMediaPaths} and {@code protectedPaths}.
+     */
+    @VisibleForTesting
+    public static void deleteUnreferencedMediaFiles(@Nullable List<File> candidateFiles,
+                                                    @Nullable Set<String> committedMediaPaths,
+                                                    @Nullable Set<String> protectedPaths) {
+        if (candidateFiles == null || candidateFiles.isEmpty() || committedMediaPaths == null) {
+            return;
+        }
+        for (File candidate : candidateFiles) {
+            if (candidate == null) continue;
+            String normalizedCandidate = normalizePath(candidate.getAbsolutePath());
+            if (committedMediaPaths.contains(normalizedCandidate)) {
+                continue;
+            }
+            if (protectedPaths != null && protectedPaths.contains(normalizedCandidate)) {
+                continue;
+            }
+            try {
+                ImageLoadUtils.deleteFileByPath(candidate.getAbsolutePath());
+            } catch (Exception ignored) {
+                // Best-effort cleanup; never fail a completed restore or mask a primary error.
+            }
+        }
+    }
+
+    private static String normalizePath(@Nullable String rawPath) {
+        if (rawPath == null) return "";
+        String clean = rawPath.trim();
+        if (clean.startsWith("file://")) {
+            clean = clean.substring(7);
+        }
+        File file = new File(clean);
+        try {
+            return file.getCanonicalPath();
+        } catch (IOException ex) {
+            return file.getAbsolutePath();
         }
     }
 
