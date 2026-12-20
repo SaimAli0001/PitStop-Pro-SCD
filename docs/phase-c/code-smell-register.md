@@ -1,6 +1,7 @@
 # PitStop Pro SCD — Phase C Code Smell Register
 
-**Branch:** `feature/scd-phase-c-quality` (base `a1c6204`)  
+**Branch:** `feature/scd-phase-c-quality` (base `a1c6204`)
+
 This register catalogs verified code smells identified by Checkstyle `14.5.0`, PMD `7.24.0`, SpotBugs `4.10.5`, Android Lint, and targeted source inspection.
 
 ---

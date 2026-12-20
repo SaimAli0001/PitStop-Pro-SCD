@@ -1,8 +1,8 @@
 # PitStop Pro SCD — Phase C Baseline Static Analysis Report
 
-**Branch:** `feature/scd-phase-c-quality`  
-**Base integration commit:** `a1c6204`  
-**Infrastructure commit:** `4b8a0ac` (`build: configure Checkstyle, PMD, and SpotBugs static analysis`)  
+**Branch:** `feature/scd-phase-c-quality`
+**Base integration commit:** `a1c6204`
+**Infrastructure commit:** `4b8a0ac` (`build: configure Checkstyle, PMD, and SpotBugs static analysis`)
 **Permission fix commit:** `61920f0` (`fix: guard ActivityTransitionManager.unregister with runtime permission check`)
 
 > This document captures the **BEFORE (baseline)** static-analysis, test, and coverage measurements prior to performing the three Phase C refactorings.
