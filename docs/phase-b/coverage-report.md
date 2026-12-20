@@ -22,21 +22,21 @@ Command executed:
 
 ## 2. Before vs After Summary
 
-| Metric | Baseline (`09ac9a8` + `1b63c2f`) | After Phase B (`2872573`) | Change |
+| Metric | Baseline (`09ac9a8` + `1b63c2f`) | After Phase B (`4837306`) | Change |
 |---|---:|---:|---:|
 | JUnit 4 / Robolectric suites | 29 | **35** | +6 |
-| Total tests passing | 160 / 160 | **207 / 207** | +47 (0 failed, 0 skipped) |
-| **Core-logic LINE coverage** | 4,287 / 6,292 (**68.13%**) | **5,166 / 6,299 (82.01%)** | **+13.88%** (target: ≥70%) |
-| **Core-logic BRANCH coverage** | 1,937 / 4,032 (48.04%) | **2,361 / 4,044 (58.38%)** | **+10.34%** |
-| Core-logic INSTRUCTION coverage | 19,290 / 29,385 (65.65%) | **23,087 / 29,415 (78.49%)** | +12.84% |
+| Total tests passing | 160 / 160 | **208 / 208** | +48 (0 failed, 0 skipped) |
+| **Core-logic LINE coverage** | 4,287 / 6,292 (**68.13%**) | **5,167 / 6,300 (82.02%)** | **+13.89%** (target: ≥70%) |
+| **Core-logic BRANCH coverage** | 1,937 / 4,032 (48.04%) | **2,364 / 4,048 (58.40%)** | **+10.36%** |
+| Core-logic INSTRUCTION coverage | 19,290 / 29,385 (65.65%) | **23,096 / 29,424 (78.49%)** | +12.84% |
 | Core-logic METHOD coverage | 771 / 1,140 (67.63%) | **962 / 1,141 (84.31%)** | +16.68% |
 | Core-logic CLASS coverage | 129 / 141 (91.49%) | **137 / 141 (97.16%)** | +5.67% |
-| **Full app LINE coverage** | 6,941 / 13,739 (50.52%) | **7,847 / 13,746 (57.09%)** | **+6.57%** |
-| **Full app BRANCH coverage** | 2,789 / 7,588 (36.76%) | **3,225 / 7,600 (42.43%)** | **+5.67%** |
+| **Full app LINE coverage** | 6,941 / 13,739 (50.52%) | **7,848 / 13,747 (57.09%)** | **+6.57%** |
+| **Full app BRANCH coverage** | 2,789 / 7,588 (36.76%) | **3,228 / 7,604 (42.45%)** | **+5.69%** |
 | **Service layer LINE coverage** | 646 / 2,401 (26.91%) | **646 / 2,401 (26.91%)** | 0.00% |
 | **Service layer BRANCH coverage** | 271 / 1,354 (20.01%) | **272 / 1,354 (20.09%)** | +0.08% |
 
-> **Requirement check (`SE321_Phase_Instructions_and_Deliverables.pdf`, Page 4, Step 6):** Core-logic line coverage reached **82.01%**, exceeding the required **70%** target by **+12.01 percentage points**.
+> **Requirement check (`SE321_Phase_Instructions_and_Deliverables.pdf`, Page 4, Step 6):** Core-logic line coverage reached **82.02%**, exceeding the required **70%** target by **+12.02 percentage points**.
 
 ## 3. Package-Level Coverage Breakdown (After Phase B)
 
@@ -50,8 +50,8 @@ Command executed:
 | `com.example.pitstoppro.data.backup` | Core | 877 / 1,036 (**84.65%**) | 505 / 796 (63.44%) | 7 / 7 |
 | `com.example.pitstoppro.data.database` | Infra | 43 / 51 (84.31%) | 22 / 38 (57.89%) | 4 / 4 |
 | `com.example.pitstoppro.data.dao` | Data | 14 / 17 (82.35%) | 1 / 2 (50.00%) | 3 / 3 |
-| `com.example.pitstoppro.data.repository` | Core | 1,335 / 1,636 (**81.60%**) | 450 / 840 (53.57%) | 21 / 23 |
-| `com.example.pitstoppro.control` | Core | 1,935 / 2,430 (**79.63%**) | 961 / 1,702 (56.46%) | 65 / 66 |
+| `com.example.pitstoppro.data.repository` | Core | 1,336 / 1,637 (**81.61%**) | 454 / 844 (53.79%) | 21 / 23 |
+| `com.example.pitstoppro.control` | Core | 1,935 / 2,430 (**79.63%**) | 960 / 1,702 (56.40%) | 65 / 66 |
 | `com.example.pitstoppro.utils` | Core | 129 / 192 (67.19%) | 65 / 128 (50.78%) | 6 / 6 |
 | `com.example.pitstoppro.data` | Infra | 161 / 242 (66.53%) | 74 / 142 (52.11%) | 2 / 2 |
 | `com.example.pitstoppro.boundary.view` | UI | 211 / 513 (41.13%) | 35 / 238 (14.71%) | 4 / 4 |
@@ -79,6 +79,12 @@ Command executed:
 
 ## 5. Generated Report Locations
 
+### Committed PDF Snapshots (Git-tracked)
+- **Core Business Logic:** [core-logic-coverage.pdf](coverage/core-logic-coverage.pdf)
+- **Full Application:** [full-app-coverage.pdf](coverage/full-app-coverage.pdf)
+- **Service Layer:** [service-layer-coverage.pdf](coverage/service-layer-coverage.pdf)
+
+### Local Generated HTML / XML Reports (Git-ignored under `app/build/`)
 - **Full Application:** `app/build/reports/jacoco/full/jacocoFullTestReport.xml` and `app/build/reports/jacoco/full/html/index.html`
 - **Core Business Logic:** `app/build/reports/jacoco/core/jacocoCoreLogicTestReport.xml` and `app/build/reports/jacoco/core/html/index.html`
 - **Service Layer:** `app/build/reports/jacoco/service/jacocoServiceTestReport.xml` and `app/build/reports/jacoco/service/html/index.html`

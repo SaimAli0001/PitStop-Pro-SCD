@@ -4,7 +4,7 @@
 
 Commits prior to Phase B (`5923817` → `09ac9a8`) combined implementation and regression tests in single commits (e.g., progressive module imports, stabilization PRs, and Phase A compliance). Those commits are listed below as **test-with-fix evidence**, not claimed as strict Red → Green commit pairs.
 
-During Phase B on branch `feature/scd-phase-b-testing`, **two authentic Red → Green TDD cycles** were executed with separate `test:` (failing) and `fix:` (passing) commits authored by `M. Saim Ali <msaimali2045@gmail.com>`.
+During Phase B on branch `feature/scd-phase-b-testing`, **three authentic Red → Green TDD cycles** were executed with separate `test:` (failing) and `fix:` (passing) commits authored by `M. Saim Ali <msaimali2045@gmail.com>`.
 
 ---
 
@@ -52,18 +52,38 @@ During Phase B on branch `feature/scd-phase-b-testing`, **two authentic Red → 
    - Fix: added `!Double.isFinite(...)` checks alongside `< 0` guards.
    - Observed result: **4 tests completed, 0 failed, 0 errors** (`BUILD SUCCESSFUL in 14s`).
 
+### TDD Cycle 3 — `VehicleRepository.updateVehicleSync` Direct Boundary Guard (DEF-007)
+
+1. **RED Commit:** `917597f` — `test: add failing regression test for VehicleRepository.updateVehicleSync non-finite odometers`
+   - File: `app/src/test/java/com/example/pitstoppro/VehicleControllerAndRepositoryTest.java`
+   - Command run:
+     ```powershell
+     .\gradlew.bat testDebugUnitTest --tests "com.example.pitstoppro.VehicleControllerAndRepositoryTest" --no-daemon --console=plain
+     ```
+   - Observed result: **5 tests completed, 1 failed** (exit code `1`):
+     ```text
+     VehicleControllerAndRepositoryTest > updateVehicleSync_rejectsNegativeAndNonFiniteOdometersAndPreservesValidUpdates FAILED
+         android.database.sqlite.SQLiteConstraintException:
+         [NOT NULL constraint failed: vehicles.current_odometer_km] (code 1299 SQLITE_CONSTRAINT_NOTNULL)
+     ```
+2. **GREEN Commit:** `d2395a9` — `fix: reject non-finite and negative odometers in VehicleRepository.updateVehicleSync`
+   - File: `app/src/main/java/com/example/pitstoppro/data/repository/VehicleRepository.java` (`+1` line)
+   - Fix: added `if (!Double.isFinite(newOdo) || newOdo < 0) return false;` before DB lookup, photo deletion, or adjustment insert.
+   - Observed result: **5 tests completed, 0 failed, 0 errors** (`BUILD SUCCESSFUL in 14s`).
+
 ---
 
-## 3. Summary of Test-First / Test-With-Fix Commits (6 Verified Examples)
+## 3. Summary of Test-First / Test-With-Fix Commits (7 Verified Examples)
 
 | # | Commit(s) | Type | Module & Description |
 |---|---|---|---|
 | 1 | `a4a9a0b` → `7631488` | **TDD (Red → Green)** | `FuelController.calculateLitres` rejects `NaN`/`Infinity` without `NumberFormatException` |
-| 2 | `8d120a6` → `d54e586` | **TDD (Red → Green)** | `Vehicle`, `VehicleController`, `VehicleRepository` reject non-finite odometer values |
-| 3 | `76edca9` | Test-with-fix | Duplicate maintenance notification dispatch fix + `MaintenanceNotificationDispatchTest` |
-| 4 | `24521dd` | Test-with-fix | Backup restore media safety & fail-safe cleanup + `BackupImportMediaSafetyTest` |
-| 5 | `ce7e251` | Test-with-fix | Reset/restore lifecycle quiesce coordinator & race fixes + `ResetRestoreLifecycleTest` |
-| 6 | `3454e2c` | Test-with-fix | Phase A compliance contracts, CSV, non-finite fuel economy, empty catch cleanup + `ScdPhaseAComplianceTest` |
+| 2 | `8d120a6` → `d54e586` | **TDD (Red → Green)** | `Vehicle`, `VehicleController`, `VehicleRepository.correctOdometerSync` reject non-finite odometer values |
+| 3 | `917597f` → `d2395a9` | **TDD (Red → Green)** | `VehicleRepository.updateVehicleSync` rejects non-finite/negative odometers before SQLite write |
+| 4 | `76edca9` | Test-with-fix | Duplicate maintenance notification dispatch fix + `MaintenanceNotificationDispatchTest` |
+| 5 | `24521dd` | Test-with-fix | Backup restore media safety & fail-safe cleanup + `BackupImportMediaSafetyTest` |
+| 6 | `ce7e251` | Test-with-fix | Reset/restore lifecycle quiesce coordinator & race fixes + `ResetRestoreLifecycleTest` |
+| 7 | `3454e2c` | Test-with-fix | Phase A compliance contracts, CSV, non-finite fuel economy, empty catch cleanup + `ScdPhaseAComplianceTest` |
 
 ## 4. Non-TDD Phase B Coverage Commits
 

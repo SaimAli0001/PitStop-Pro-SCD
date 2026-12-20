@@ -25,8 +25,8 @@ The 70% threshold applies explicitly to **core-logic line coverage**. Branch cov
 
 ## 3. Test Levels and Isolation Strategy
 
-1. **Pure-JVM unit tests (23 suites, 113 tests):** Fast, deterministic tests covering `control/`, `entity/`, `data/mapper/`, `data/backup/`, `data/remote/`, and `utils/` without Android framework overhead.
-2. **Robolectric JVM integration tests (12 suites, 94 tests):** Isolated Android context tests covering Room repositories, controllers with async `DB_EXECUTOR` / `NETWORK_EXECUTOR` flows, SAF ContentResolver streams, backup/restore transactions, lifecycle quiescing, and notification dispatch guards.
+1. **Pure-JVM unit tests (24 suites, 110 tests):** Fast, deterministic tests covering `control/`, `entity/`, `data/mapper/`, `data/backup/`, `data/remote/`, and `utils/` without Android framework overhead.
+2. **Robolectric JVM integration tests (11 suites, 98 tests):** Isolated Android context tests covering Room repositories, controllers with async `DB_EXECUTOR` / `NETWORK_EXECUTOR` flows, SAF ContentResolver streams, backup/restore transactions, lifecycle quiescing, and notification dispatch guards.
 3. **Device instrumentation boilerplate (1 suite, 1 test):** `ExampleInstrumentedTest.java` (not executed in Phase B; emulator data is preserved untouched).
 
 Isolation rules:
@@ -34,7 +34,7 @@ Isolation rules:
 - `AiApiClient.setServiceForTesting(...)` is reset to `null` in `@After` so network auth tests remain unaffected.
 - `AppLifecycleQuiesceCoordinator.resetForTesting()` resets lifecycle generations before and after each test.
 
-## 4. Complete JVM Test Suite Inventory (35 Suites, 207 Tests)
+## 4. Complete JVM Test Suite Inventory (35 Suites, 208 Tests)
 
 | # | Test Suite | Runner | Tests | Focus |
 |---|---|---|---:|---|
@@ -70,7 +70,7 @@ Isolation rules:
 | 30 | `TripTrackingLogicTest` | Pure-JVM | 4 | `LocationSampleFilter`, dwell, odometer flag, ranges |
 | 31 | `UiCleanupAndBackupImportTest` | Robolectric | 5 | Recent-activity labels, backup E2E round-trip & errors |
 | 32 | `VehicleContextBuilderTest` | Pure-JVM | 1 | Telemetry snapshot and PII exclusion (plate/GPS) |
-| 33 | `VehicleControllerAndRepositoryTest` *(new, TDD 2)* | Robolectric | 4 | `VehicleController`/`Vehicle`/`VehicleRepository` validation, non-finite odometer guard, full lifecycle |
+| 33 | `VehicleControllerAndRepositoryTest` *(new, TDD 2 & 3)* | Robolectric | 5 | `VehicleController`/`Vehicle`/`VehicleRepository` validation, non-finite odometer guards (incl. `updateVehicleSync`), full lifecycle |
 | 34 | `VehicleDeletionTest` | Pure-JVM | 2 | Active vehicle promotion and non-existent deletion |
 | 35 | `VehicleFuelTotalsTest` | Pure-JVM | 2 | Monthly vs lifetime fuel totals and empty list |
 
@@ -88,8 +88,8 @@ Isolation rules:
 
 - **Entry criteria:** Clean baseline on `feature/scd-phase-b-testing` (`09ac9a8`), JaCoCo configured (`1b63c2f`), baseline 29/29 suites (160/160 tests) passing.
 - **Exit criteria:**
-  - All 35 JVM/Robolectric suites pass (`207/207`, `0` failures, `0` errors, `0` skipped).
-  - Core-logic line coverage ≥ **70%** (achieved **82.01%**).
-  - At least one genuine Red → Green TDD cycle preserved in Git history (achieved **2** cycles).
+  - All 35 JVM/Robolectric suites pass (`208/208`, `0` failures, `0` errors, `0` skipped).
+  - Core-logic line coverage ≥ **70%** (achieved **82.02%**).
+  - At least one genuine Red → Green TDD cycle preserved in Git history (achieved **3** cycles).
   - `assembleDebug` succeeds with exit code `0`.
   - All 5 Phase B documentation files committed under `docs/phase-b/`.
