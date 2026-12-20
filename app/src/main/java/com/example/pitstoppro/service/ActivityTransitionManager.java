@@ -160,6 +160,11 @@ public final class ActivityTransitionManager {
         if (observer != null) {
             observer.run();
         }
+        if (!hasActivityRecognitionPermission(context)) {
+            AutoDriveDiagnostics.recordActivityRegistration(
+                    "Unregister skipped", "ACTIVITY_RECOGNITION permission not granted", System.currentTimeMillis());
+            return;
+        }
         PendingIntent pi = buildPendingIntent(context);
         try {
             ActivityRecognition.getClient(context)
@@ -169,6 +174,9 @@ public final class ActivityTransitionManager {
                     .addOnFailureListener(ex ->
                             AutoDriveDiagnostics.recordActivityRegistration(
                                     "Unregister failed", ex.getMessage(), System.currentTimeMillis()));
+        } catch (SecurityException ex) {
+            AutoDriveDiagnostics.recordActivityRegistration(
+                    "Unregister blocked", ex.getMessage(), System.currentTimeMillis());
         } catch (RuntimeException ex) {
             AutoDriveDiagnostics.recordActivityRegistration(
                     "Unregister blocked", ex.getMessage(), System.currentTimeMillis());
