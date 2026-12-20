@@ -11,6 +11,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 
+import androidx.annotation.VisibleForTesting;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
@@ -61,6 +62,12 @@ public final class NotificationHelper {
     public static final String STATION_ACTION_LATER = "Later";
 
     private static volatile int sLastAutoDrivePromptNotifId = AUTO_DRIVE_PROMPT_NOTIFICATION_BASE_ID;
+    private static volatile NotificationDispatchSink sMaintenanceDispatchObserver;
+
+    @VisibleForTesting
+    public static void setMaintenanceDispatchObserverForTesting(NotificationDispatchSink observer) {
+        sMaintenanceDispatchObserver = observer;
+    }
 
     public static final class ChannelHealth {
         public final boolean permissionGranted;
@@ -620,26 +627,37 @@ public final class NotificationHelper {
         NotificationManagerCompat nm = NotificationManagerCompat.from(context);
         for (ReminderEntity r : reminders) {
             if (r == null) continue;
+            if ("SENT".equals(r.status) || "DISMISSED".equals(r.status) || "RESOLVED".equals(r.status)) {
+                continue;
+            }
+            int notifId = (int) (MAINTENANCE_NOTIFICATION_BASE_ID + (r.reminderId % 1000));
+            String title = r.title != null ? r.title : "Maintenance Reminder";
+            String message = r.message != null ? r.message : "Service interval threshold reached.";
             Intent intent = new Intent(context, NotificationPreviewActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent pi = PendingIntent.getActivity(
                     context,
-                    (int) (MAINTENANCE_NOTIFICATION_BASE_ID + (r.reminderId % 1000)),
+                    notifId,
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_MAINTENANCE_ALERTS)
                     .setSmallIcon(R.drawable.ic_bell)
-                    .setContentTitle(r.title != null ? r.title : "Maintenance Reminder")
-                    .setContentText(r.message != null ? r.message : "Service interval threshold reached.")
+                    .setContentTitle(title)
+                    .setContentText(message)
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(r.message))
                     .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                     .setAutoCancel(true)
                     .setContentIntent(pi);
 
             try {
-                nm.notify((int) (MAINTENANCE_NOTIFICATION_BASE_ID + (r.reminderId % 1000)), builder.build());
+                nm.notify(notifId, builder.build());
+                r.status = "SENT";
+                NotificationDispatchSink observer = sMaintenanceDispatchObserver;
+                if (observer != null) {
+                    observer.notify(notifId, CHANNEL_MAINTENANCE_ALERTS, title, message, new String[0]);
+                }
                 if (repo != null) {
                     repo.markReminderSentSync(r.reminderId);
                 }
@@ -649,11 +667,14 @@ public final class NotificationHelper {
         }
     }
 
+    /**
+     * Background entry point for periodic maintenance checks.
+     * {@link MaintenanceRepository#evaluateDueAlertsSync()} owns single dispatch via
+     * {@link #notifyMaintenanceReminders(Context, List, MaintenanceRepository)}.
+     */
     public static void evaluateAndNotifyMaintenance(Context context) {
         if (context == null) return;
         RepositoryProvider.init(context);
-        MaintenanceRepository repo = RepositoryProvider.get().getMaintenance();
-        List<ReminderEntity> newlyTriggered = repo.evaluateDueAlertsSync();
-        notifyMaintenanceReminders(context, newlyTriggered, repo);
+        RepositoryProvider.get().getMaintenance().evaluateDueAlertsSync();
     }
 }
