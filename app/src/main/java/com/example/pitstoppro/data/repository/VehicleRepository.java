@@ -393,7 +393,7 @@ public class VehicleRepository {
     }
 
     public boolean correctOdometerSync(long vehicleId, double newOdometerKm, String reason) {
-        if (newOdometerKm < 0) return false;
+        if (!Double.isFinite(newOdometerKm) || newOdometerKm < 0) return false;
         VehicleEntity e = vehicleDao.getActiveGarageVehicleByIdSync(vehicleId);
         if (e == null) return false;
         long now = System.currentTimeMillis();
