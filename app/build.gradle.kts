@@ -1,10 +1,16 @@
 import java.util.Properties
+import com.github.spotbugs.snom.SpotBugsTask
+import org.gradle.api.plugins.quality.Checkstyle
+import org.gradle.api.plugins.quality.Pmd
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.gradle.testing.jacoco.tasks.JacocoReport
 
 plugins {
     alias(libs.plugins.android.application)
     jacoco
+    checkstyle
+    pmd
+    alias(libs.plugins.spotbugs.base)
 }
 
 val jacocoToolVersion = "0.8.16"
@@ -204,6 +210,104 @@ tasks.register("jacocoTestReport") {
     group = "verification"
     description = "Generates Full, Core Business-Logic, and Service JaCoCo XML and HTML unit test coverage reports."
     dependsOn("jacocoFullTestReport", "jacocoCoreLogicTestReport", "jacocoServiceTestReport")
+}
+
+// -----------------------------------------------------------------------------
+// SCD Phase C — Static Analysis (Checkstyle, PMD, SpotBugs)
+// AGP does not create Java plugin main sourceSets, so tasks target explicit
+// Android source and compiled debug bytecode inputs (configuration-cache safe).
+// -----------------------------------------------------------------------------
+checkstyle {
+    toolVersion = "14.5.0"
+    isIgnoreFailures = true
+    isShowViolations = false
+}
+
+pmd {
+    toolVersion = "7.24.0"
+    isIgnoreFailures = true
+    isConsoleOutput = false
+}
+
+spotbugs {
+    toolVersion.set("4.10.5")
+    ignoreFailures.set(true)
+    excludeFilter.set(rootProject.file("config/spotbugs/exclude.xml"))
+}
+
+tasks.register<Checkstyle>("checkstyleMain") {
+    group = "verification"
+    description = "Runs Checkstyle static analysis on src/main/java."
+    source = fileTree(mainJavaSrcDir) {
+        include("**/*.java")
+    }
+    classpath = files()
+    configFile = rootProject.file("config/checkstyle/checkstyle.xml")
+    isIgnoreFailures = true
+    isShowViolations = false
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/checkstyle/main.xml"))
+        html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.file("reports/checkstyle/main.html"))
+    }
+}
+
+tasks.register<Pmd>("pmdMain") {
+    group = "verification"
+    description = "Runs PMD 7 static analysis on src/main/java."
+    source = fileTree(mainJavaSrcDir) {
+        include("**/*.java")
+    }
+    ruleSetFiles = files(rootProject.file("config/pmd/ruleset.xml"))
+    ruleSets = emptyList()
+    ignoreFailures = true
+    isConsoleOutput = false
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/pmd/main.xml"))
+        html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.file("reports/pmd/main.html"))
+    }
+}
+
+tasks.register<SpotBugsTask>("spotbugsDebug") {
+    group = "verification"
+    description = "Runs SpotBugs bytecode analysis on compiled debug classes."
+    val debugCompileClassesJars = configurations.named("debugCompileClasspath").map { cfg ->
+        cfg.incoming.artifactView {
+            attributes {
+                attribute(Attribute.of("artifactType", String::class.java), "android-classes-jar")
+            }
+        }.files
+    }
+    val debugRClassJar = layout.buildDirectory.file("intermediates/compile_r_class_jar/debug/generateDebugRFile/R.jar")
+    dependsOn("compileDebugJavaWithJavac", "generateDebugRFile")
+    classes = fileTree(debugClassesDir)
+    sourceDirs.setFrom(files(mainJavaSrcDir))
+    auxClassPaths.setFrom(
+        debugCompileClassesJars,
+        debugRClassJar,
+        androidComponents.sdkComponents.bootClasspath
+    )
+    excludeFilter.set(rootProject.file("config/spotbugs/exclude.xml"))
+    ignoreFailures = true
+    reports {
+        create("xml") {
+            required.set(true)
+            outputLocation.set(layout.buildDirectory.file("reports/spotbugs/debug.xml"))
+        }
+        create("html") {
+            required.set(true)
+            outputLocation.set(layout.buildDirectory.file("reports/spotbugs/debug.html"))
+        }
+    }
+}
+
+tasks.register("staticAnalysis") {
+    group = "verification"
+    description = "Runs Checkstyle, PMD, and SpotBugs static analysis and generates XML/HTML reports."
+    dependsOn("checkstyleMain", "pmdMain", "spotbugsDebug")
 }
 
 dependencies {

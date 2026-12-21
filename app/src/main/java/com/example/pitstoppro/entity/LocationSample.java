@@ -1,5 +1,7 @@
 package com.example.pitstoppro.entity;
 
+import com.example.pitstoppro.utils.GeoUtils;
+
 import java.time.LocalDateTime;
 
 /** Sampled GPS location point associated with a tracked trip. */
@@ -36,12 +38,7 @@ public class LocationSample {
 
     public double distanceFrom(LocationSample p) {
         if (p == null) return 0.0;
-        double dLat = Math.toRadians(p.latitude - this.latitude);
-        double dLon = Math.toRadians(p.longitude - this.longitude);
-        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                + Math.cos(Math.toRadians(this.latitude)) * Math.cos(Math.toRadians(p.latitude))
-                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        return 6371.0 * 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a));
+        return GeoUtils.haversineKm(this.latitude, this.longitude, p.latitude, p.longitude);
     }
 
     public long getSampleId() { return sampleId; }

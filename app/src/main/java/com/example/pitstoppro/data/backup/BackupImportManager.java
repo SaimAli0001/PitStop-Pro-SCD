@@ -732,28 +732,59 @@ public final class BackupImportManager {
                                                            Map<String, File> stagedPhotos,
                                                            Map<String, File> stagedReceipts) {
         Set<Long> vehicleIds = new HashSet<>();
-        for (VehicleEntity v : p.vehicles) {
+        String error = validateVehiclesAndMedia(p.vehicles, stagedPhotos, vehicleIds);
+        if (error != null) return error;
+
+        Set<Long> stationIds = new HashSet<>();
+        Set<Long> tripIds = new HashSet<>();
+        error = validateStationsAndTrips(p, vehicleIds, stationIds, tripIds);
+        if (error != null) return error;
+
+        Set<Long> receiptIds = new HashSet<>();
+        Set<Long> expenseIds = new HashSet<>();
+        error = validateReceiptsAndExpenses(p, stagedReceipts, vehicleIds, receiptIds, expenseIds);
+        if (error != null) return error;
+
+        return validateFuelMaintenanceAndDiagnostics(p, vehicleIds, stationIds, expenseIds);
+    }
+
+    @Nullable
+    private static String validateVehiclesAndMedia(List<VehicleEntity> vehicles,
+                                                     Map<String, File> stagedPhotos,
+                                                     Set<Long> vehicleIds) {
+        for (VehicleEntity v : vehicles) {
             if (v == null || v.vehicleId <= 0 || !vehicleIds.add(v.vehicleId)) {
                 return "Invalid backup: duplicate or invalid vehicle ID.";
             }
-            if (v.make == null || v.make.trim().isEmpty() || v.model == null || v.model.trim().isEmpty()) {
+            if (isBlank(v.make) || isBlank(v.model)) {
                 return "Invalid backup: vehicle record missing make or model.";
             }
-            if (v.photoPath != null && !v.photoPath.trim().isEmpty()) {
-                String base = extractSafeMediaBasename(v.photoPath);
-                if (base == null || !stagedPhotos.containsKey(base)) {
-                    return "Incomplete backup: missing vehicle photo (" + (base != null ? base : v.photoPath) + ").";
-                }
-            }
+            String mediaErr = validateMediaReference(
+                    v.photoPath, stagedPhotos, "Incomplete backup: missing vehicle photo (");
+            if (mediaErr != null) return mediaErr;
         }
+        return null;
+    }
 
-        Set<Long> stationIds = new HashSet<>();
+    @Nullable
+    private static String validateStationsAndTrips(BackupExportManager.BackupPayload p,
+                                                   Set<Long> vehicleIds,
+                                                   Set<Long> stationIds,
+                                                   Set<Long> tripIds) {
+        String error = validateStationsAndAdjustments(p, vehicleIds, stationIds);
+        if (error != null) return error;
+        return validateTripsAndSamples(p, vehicleIds, tripIds);
+    }
+
+    @Nullable
+    private static String validateStationsAndAdjustments(BackupExportManager.BackupPayload p,
+                                                         Set<Long> vehicleIds,
+                                                         Set<Long> stationIds) {
         for (PetrolStationEntity s : p.petrolStations) {
             if (s == null || s.stationId <= 0 || !stationIds.add(s.stationId)) {
                 return "Invalid backup: duplicate or invalid petrol station ID.";
             }
         }
-
         Set<Long> adjIds = new HashSet<>();
         for (OdometerAdjustmentEntity adj : p.odometerAdjustments) {
             if (adj == null || adj.adjustmentId <= 0 || !adjIds.add(adj.adjustmentId)) {
@@ -763,8 +794,13 @@ public final class BackupImportManager {
                 return "Invalid backup: odometer adjustment references missing vehicle #" + adj.vehicleId + ".";
             }
         }
+        return null;
+    }
 
-        Set<Long> tripIds = new HashSet<>();
+    @Nullable
+    private static String validateTripsAndSamples(BackupExportManager.BackupPayload p,
+                                                  Set<Long> vehicleIds,
+                                                  Set<Long> tripIds) {
         for (TripEntity t : p.trips) {
             if (t == null || t.tripId <= 0 || !tripIds.add(t.tripId)) {
                 return "Invalid backup: duplicate or invalid trip ID.";
@@ -773,7 +809,6 @@ public final class BackupImportManager {
                 return "Invalid backup: trip #" + t.tripId + " references missing vehicle #" + t.vehicleId + ".";
             }
         }
-
         Set<Long> sampleIds = new HashSet<>();
         for (LocationSampleEntity s : p.locationSamples) {
             if (s == null || s.sampleId <= 0 || !sampleIds.add(s.sampleId)) {
@@ -783,25 +818,46 @@ public final class BackupImportManager {
                 return "Invalid backup: location sample references missing trip #" + s.tripId + ".";
             }
         }
+        return null;
+    }
 
-        Set<Long> receiptIds = new HashSet<>();
-        for (ReceiptDataEntity r : p.receiptData) {
+    @Nullable
+    private static String validateReceiptsAndExpenses(BackupExportManager.BackupPayload p,
+                                                      Map<String, File> stagedReceipts,
+                                                      Set<Long> vehicleIds,
+                                                      Set<Long> receiptIds,
+                                                      Set<Long> expenseIds) {
+        String error = validateReceipts(p.receiptData, stagedReceipts, vehicleIds, receiptIds);
+        if (error != null) return error;
+        return validateExpenses(p.expenses, stagedReceipts, vehicleIds, receiptIds, expenseIds);
+    }
+
+    @Nullable
+    private static String validateReceipts(List<ReceiptDataEntity> receipts,
+                                           Map<String, File> stagedReceipts,
+                                           Set<Long> vehicleIds,
+                                           Set<Long> receiptIds) {
+        for (ReceiptDataEntity r : receipts) {
             if (r == null || r.receiptId <= 0 || !receiptIds.add(r.receiptId)) {
                 return "Invalid backup: duplicate or invalid receipt ID.";
             }
             if (!vehicleIds.contains(r.vehicleId)) {
                 return "Invalid backup: receipt #" + r.receiptId + " references missing vehicle #" + r.vehicleId + ".";
             }
-            if (r.imagePath != null && !r.imagePath.trim().isEmpty()) {
-                String base = extractSafeMediaBasename(r.imagePath);
-                if (base == null || !stagedReceipts.containsKey(base)) {
-                    return "Incomplete backup: missing receipt image (" + (base != null ? base : r.imagePath) + ").";
-                }
-            }
+            String mediaErr = validateMediaReference(
+                    r.imagePath, stagedReceipts, "Incomplete backup: missing receipt image (");
+            if (mediaErr != null) return mediaErr;
         }
+        return null;
+    }
 
-        Set<Long> expenseIds = new HashSet<>();
-        for (ExpenseEntity e : p.expenses) {
+    @Nullable
+    private static String validateExpenses(List<ExpenseEntity> expenses,
+                                           Map<String, File> stagedReceipts,
+                                           Set<Long> vehicleIds,
+                                           Set<Long> receiptIds,
+                                           Set<Long> expenseIds) {
+        for (ExpenseEntity e : expenses) {
             if (e == null || e.expenseId <= 0 || !expenseIds.add(e.expenseId)) {
                 return "Invalid backup: duplicate or invalid expense ID.";
             }
@@ -811,14 +867,36 @@ public final class BackupImportManager {
             if (e.receiptId != null && !receiptIds.contains(e.receiptId)) {
                 return "Invalid backup: expense #" + e.expenseId + " references missing receipt #" + e.receiptId + ".";
             }
-            if (e.receiptUri != null && !e.receiptUri.trim().isEmpty()) {
-                String base = extractSafeMediaBasename(e.receiptUri);
-                if (base == null || !stagedReceipts.containsKey(base)) {
-                    return "Incomplete backup: missing expense receipt file (" + (base != null ? base : e.receiptUri) + ").";
-                }
-            }
+            String mediaErr = validateMediaReference(
+                    e.receiptUri, stagedReceipts, "Incomplete backup: missing expense receipt file (");
+            if (mediaErr != null) return mediaErr;
         }
+        return null;
+    }
 
+    @Nullable
+    private static String validateFuelMaintenanceAndDiagnostics(BackupExportManager.BackupPayload p,
+                                                                Set<Long> vehicleIds,
+                                                                Set<Long> stationIds,
+                                                                Set<Long> expenseIds) {
+        String error = validateFuelRecords(p, vehicleIds, stationIds, expenseIds);
+        if (error != null) return error;
+
+        Set<Long> maintIds = new HashSet<>();
+        error = validateMaintenanceItems(p.maintenanceItems, vehicleIds, maintIds);
+        if (error != null) return error;
+
+        error = validateServiceRecords(p.serviceRecords, vehicleIds, maintIds, expenseIds);
+        if (error != null) return error;
+
+        return validateRemindersAndDiagnostics(p, vehicleIds, maintIds);
+    }
+
+    @Nullable
+    private static String validateFuelRecords(BackupExportManager.BackupPayload p,
+                                              Set<Long> vehicleIds,
+                                              Set<Long> stationIds,
+                                              Set<Long> expenseIds) {
         boolean vehicleScopedWithoutStations = p.exportScope != null
                 && p.exportScope.startsWith("VEHICLE:")
                 && p.petrolStations.isEmpty();
@@ -837,9 +915,14 @@ public final class BackupImportManager {
                 return "Invalid backup: fuel record #" + f.expenseId + " references missing station #" + f.stationId + ".";
             }
         }
+        return null;
+    }
 
-        Set<Long> maintIds = new HashSet<>();
-        for (MaintenanceItemEntity m : p.maintenanceItems) {
+    @Nullable
+    private static String validateMaintenanceItems(List<MaintenanceItemEntity> items,
+                                                   Set<Long> vehicleIds,
+                                                   Set<Long> maintIds) {
+        for (MaintenanceItemEntity m : items) {
             if (m == null || m.itemId <= 0 || !maintIds.add(m.itemId)) {
                 return "Invalid backup: duplicate or invalid maintenance item ID.";
             }
@@ -847,9 +930,16 @@ public final class BackupImportManager {
                 return "Invalid backup: maintenance item #" + m.itemId + " references missing vehicle #" + m.vehicleId + ".";
             }
         }
+        return null;
+    }
 
+    @Nullable
+    private static String validateServiceRecords(List<ServiceRecordEntity> records,
+                                                 Set<Long> vehicleIds,
+                                                 Set<Long> maintIds,
+                                                 Set<Long> expenseIds) {
         Set<Long> serviceIds = new HashSet<>();
-        for (ServiceRecordEntity sr : p.serviceRecords) {
+        for (ServiceRecordEntity sr : records) {
             if (sr == null || sr.serviceId <= 0 || !serviceIds.add(sr.serviceId)) {
                 return "Invalid backup: duplicate or invalid service record ID.";
             }
@@ -863,7 +953,13 @@ public final class BackupImportManager {
                 return "Invalid backup: service record #" + sr.serviceId + " references missing expense #" + sr.expenseId + ".";
             }
         }
+        return null;
+    }
 
+    @Nullable
+    private static String validateRemindersAndDiagnostics(BackupExportManager.BackupPayload p,
+                                                          Set<Long> vehicleIds,
+                                                          Set<Long> maintIds) {
         Set<Long> reminderIds = new HashSet<>();
         for (ReminderEntity rem : p.reminders) {
             if (rem == null || rem.reminderId <= 0 || !reminderIds.add(rem.reminderId)) {
@@ -876,7 +972,6 @@ public final class BackupImportManager {
                 return "Invalid backup: reminder #" + rem.reminderId + " references missing maintenance item #" + rem.maintenanceItemId + ".";
             }
         }
-
         Set<Long> sessionIds = new HashSet<>();
         for (DiagnosticSessionEntity ds : p.diagnosticSessions) {
             if (ds == null || ds.sessionId <= 0 || !sessionIds.add(ds.sessionId)) {
@@ -887,6 +982,24 @@ public final class BackupImportManager {
             }
         }
         return null;
+    }
+
+    @Nullable
+    private static String validateMediaReference(@Nullable String rawPath,
+                                                 Map<String, File> stagedFiles,
+                                                 String missingPrefix) {
+        if (isBlank(rawPath)) {
+            return null;
+        }
+        String base = extractSafeMediaBasename(rawPath);
+        if (base == null || !stagedFiles.containsKey(base)) {
+            return missingPrefix + (base != null ? base : rawPath) + ").";
+        }
+        return null;
+    }
+
+    private static boolean isBlank(@Nullable String value) {
+        return value == null || value.trim().isEmpty();
     }
 
     private static void normalizeOptionalLists(BackupExportManager.BackupPayload p) {
