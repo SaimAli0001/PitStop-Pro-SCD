@@ -141,6 +141,11 @@ public class SettingsActivity extends AppCompatActivity {
         cbStationPrompts = findViewById(R.id.cbStationPrompts);
         cbMaintenanceAlerts = findViewById(R.id.cbMaintenanceAlerts);
         tvSettingsArchivedCount = findViewById(R.id.tvSettingsArchivedCount);
+        TextView tvSettingsAboutSub = findViewById(R.id.tvSettingsAboutSub);
+        tvSettingsAboutSub.setText(formatVersionedLabel(
+                getString(R.string.value_about_sub_format),
+                getString(R.string.value_about_sub_fallback),
+                BuildConfig.VERSION_NAME));
 
         findViewById(R.id.btnBackSettings).setOnClickListener(v -> finish());
 
@@ -478,9 +483,27 @@ public class SettingsActivity extends AppCompatActivity {
         bindState();
     }
 
+    /**
+     * Formats a versioned UI label from the supplied version name and format pattern.
+     *
+     * @param formatPattern format pattern containing one string placeholder (e.g. {@code "PitStop Pro v%1$s"})
+     * @param fallback      label returned when {@code versionName} is null or blank
+     * @param versionName   build version name (typically {@link BuildConfig#VERSION_NAME})
+     * @return formatted label string containing the trimmed version name, or {@code fallback} when unavailable
+     */
+    public static String formatVersionedLabel(String formatPattern, String fallback, String versionName) {
+        if (versionName == null || versionName.trim().isEmpty()) {
+            return fallback;
+        }
+        return String.format(Locale.US, formatPattern, versionName.trim());
+    }
+
     private void showAboutDialog() {
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
-                .setTitle("PitStop Pro v1.0.0")
+                .setTitle(formatVersionedLabel(
+                        getString(R.string.title_about_app_format),
+                        getString(R.string.app_name),
+                        BuildConfig.VERSION_NAME))
                 .setMessage("Your car. Your care. Your control.\n\nLocal-first Room persistence, GPS foreground trip tracking, ML Kit receipt OCR, SAF backup export, and AI Care Assistant.")
                 .setPositiveButton("Close", null);
         if (BuildConfig.DEBUG) {
