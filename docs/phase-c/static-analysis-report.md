@@ -1,11 +1,16 @@
-# PitStop Pro SCD — Phase C Baseline Static Analysis Report
+# PitStop Pro SCD — Phase C Static Analysis Report
 
 **Branch:** `feature/scd-phase-c-quality`
 **Base integration commit:** `a1c6204`
 **Infrastructure commit:** `4b8a0ac` (`build: configure Checkstyle, PMD, and SpotBugs static analysis`)
 **Permission fix commit:** `61920f0` (`fix: guard ActivityTransitionManager.unregister with runtime permission check`)
+**Baseline documentation commits:** `d4b3681`, `c7556eb`
+**Refactoring commits:**
+- `5a8cf85` — `refactor: extract per-table validation helpers in BackupImportManager`
+- `f3d51fa` — `refactor: consolidate duplicated Haversine distance calculation into GeoUtils`
+- `a89698b` — `refactor: replace TripRepository filter period chain with TripFilterPreset enum`
 
-> This document captures the **BEFORE (baseline)** static-analysis, test, and coverage measurements prior to performing the three Phase C refactorings.
+> This document records both the **Baseline (BEFORE)** and **Final (AFTER)** static-analysis, Android Lint, test, and JaCoCo coverage results across Phase C. Full refactoring narratives live in [refactoring-report.md](refactoring-report.md), consolidated numeric comparisons live in [before-after-metrics.md](before-after-metrics.md), and resolved/deferred findings live in [code-smell-register.md](code-smell-register.md).
 
 ---
 
@@ -24,7 +29,7 @@ Because Android Gradle Plugin (`9.5.3`) does not create standard Java plugin `ma
 ### Runtime Environment
 - Gradle `9.6.0` (configuration cache enabled), AGP `9.5.3`
 - Java `11` source/target, JDK `21` unit-test launcher, JDK `25.0.4` Gradle runtime
-- All three tools set `ignoreFailures = true` so baseline violations are captured and compared before/after without blocking report generation.
+- Checkstyle, PMD, and SpotBugs use `ignoreFailures = true` so baseline and final violations are captured consistently without blocking report generation.
 
 ### Justified Exclusions & Known Limitations
 - **Checkstyle (`config/checkstyle/checkstyle.xml`):** Focused rules for imports, naming, empty blocks/catches, boolean simplicity, basic whitespace, and `MethodLength` (`max=60`) / `CyclomaticComplexity` (`max=15`) as warnings. No broad production exclusions.
@@ -37,54 +42,74 @@ Because Android Gradle Plugin (`9.5.3`) does not create standard Java plugin `ma
 
 ---
 
-## 2. Baseline Verification Results
+## 2. Verification Results (Baseline vs. Final)
 
-Command executed:
+Command executed for both baseline and final verification:
 ```powershell
 .\gradlew.bat testDebugUnitTest jacocoTestReport staticAnalysis assembleDebug --no-daemon --console=plain
 ```
 
-| Check | Result |
-|---|---|
-| Combined Gradle exit code | `0` (`BUILD SUCCESSFUL in 54s`, configuration cache stored) |
-| Unit tests (`testDebugUnitTest`) | **35 suites / 208 tests passing** (`0` failures, `0` errors, `0` skipped) |
-| JaCoCo Core-Logic coverage | **Line: 5,167 / 6,300 (82.02%)** \| **Branch: 2,364 / 4,048 (58.40%)** |
-| JaCoCo Full App coverage | **Line: 7,838 / 13,754 (56.99%)** \| **Branch: 3,228 / 7,606 (42.44%)** |
-| JaCoCo Service Layer coverage | **Line: 636 / 2,408 (26.41%)** \| **Branch: 272 / 1,356 (20.06%)** |
-| `assembleDebug` | **`BUILD SUCCESSFUL`** |
+| Check | Baseline (`4b8a0ac` / `61920f0`) | Final (`a89698b`) | Delta |
+|---|---|---|---|
+| Combined Gradle exit code | `0` (`BUILD SUCCESSFUL`) | `0` (`BUILD SUCCESSFUL`) | Unchanged |
+| Unit tests (`testDebugUnitTest`) | **35 suites / 208 tests passing** (`0` fail, `0` err, `0` skip) | **37 suites / 225 tests passing** (`0` fail, `0` err, `0` skip) | +2 suites / +17 tests |
+| JaCoCo Core-Logic LINE | `5,167 / 6,300` (**82.02%**) | `5,214 / 6,334` (**82.32%**) | +0.30 pp |
+| JaCoCo Core-Logic BRANCH | `2,364 / 4,048` (**58.40%**) | `2,372 / 4,042` (**58.68%**) | +0.28 pp |
+| JaCoCo Core-Logic INSTRUCTION (final) | — | `23,300 / 29,531` (**78.90%**) | — |
+| JaCoCo Core-Logic METHOD (final) | — | `994 / 1,173` (**84.74%**) | — |
+| JaCoCo Full App LINE | `7,838 / 13,754` (**56.99%**) | `7,885 / 13,788` (**57.19%**) | +0.20 pp |
+| JaCoCo Full App BRANCH | `3,228 / 7,606` (**42.44%**) | `3,236 / 7,600` (**42.58%**) | +0.14 pp |
+| JaCoCo Service Layer LINE | `636 / 2,408` (**26.41%**) | `636 / 2,408` (**26.41%**) | 0.00 pp |
+| JaCoCo Service Layer BRANCH | `272 / 1,356` (**20.06%**) | `272 / 1,356` (**20.06%**) | 0.00 pp |
+| `assembleDebug` | **`BUILD SUCCESSFUL`** | **`BUILD SUCCESSFUL`** | Unchanged |
 
 ---
 
-## 3. Baseline Static-Analysis Metrics
+## 3. Static-Analysis Findings (Baseline vs. Final)
 
-### 3.1 Checkstyle `14.5.0` — **94 warnings, 0 errors** (across 41 files)
-| Rule | Count | Severity |
-|---|---:|---|
-| `CyclomaticComplexityCheck` (`max=15`) | 41 | warning |
-| `MethodLengthCheck` (`max=60`, non-empty lines) | 39 | warning |
-| `NeedBracesCheck` | 11 | warning |
-| `UnusedImportsCheck` | 3 | warning |
+### 3.1 Checkstyle `14.5.0` — `94 → 91` warnings, `0` errors (across `41` files)
 
-*Unused imports flagged:* `SettingsActivity.java:13` (`android.view.View`), `TripHistoryActivity.java:27` (`java.util.Collections`), `MaintenanceRepository.java:22` (`ServiceRecord`).
+| Rule | Baseline | Final | Delta | Severity |
+|---|---:|---:|---:|---|
+| `CyclomaticComplexityCheck` (`max=15`) | 41 | 39 | -2 | warning |
+| `MethodLengthCheck` (`max=60`, non-empty lines) | 39 | 38 | -1 | warning |
+| `NeedBracesCheck` | 11 | 11 | 0 | warning |
+| `UnusedImportsCheck` | 3 | 3 | 0 | warning |
+| **Total** | **94** | **91** | **-3** | **warning** |
 
-### 3.2 PMD `7.24.0` — **173 violations** (across 64 files: **6 Priority 1**, **167 Priority 3**)
-| Rule | Count | Priority |
-|---|---:|---|
-| `ExcessiveParameterList` (`minimum=7`) | 61 | P3 |
-| `CyclomaticComplexity` (`method=15, class=80`) | 45 | P3 |
-| `GodClass` | 19 | P3 |
-| `NcssCount` (`method=50, class=400`) | 19 | P3 |
-| `AvoidInstantiatingObjectsInLoops` | 18 | P3 |
-| `ReturnEmptyCollectionRatherThanNull` | 6 | P1 |
-| `UnusedPrivateField` | 2 | P3 |
-| `CollapsibleIfStatements` | 2 | P3 |
-| `CompareObjectsWithEquals` | 1 | P3 |
+*Resolved Checkstyle warnings:*
+- `BackupImportManager.validatePayloadIntegrityAndMedia` (`5a8cf85`): removed `MethodLengthCheck` (was 147 non-empty lines) and `CyclomaticComplexityCheck` (was 89).
+- `TripRepository.resolveFilterRangeMillis` (`a89698b`): removed `CyclomaticComplexityCheck` (was 16).
+- *Remaining unused imports (deferred, `CS-010`):* `SettingsActivity.java:13`, `TripHistoryActivity.java:27`, `MaintenanceRepository.java:22`.
 
-> **Intentional exception note:** Two of the PMD P1 `ReturnEmptyCollectionRatherThanNull` findings (`BackupImportManager.java:963,991` — `safeCollectCommittedMediaPaths`) are **intentional fail-safe design** from commit `24521dd`: returning `null` represents an unknown reference state so media cleanup never deletes potentially referenced user files, whereas an empty `Set` means lookup succeeded with zero references. The other four (`TripRepository.java:568,571,616,620` — `resolveFilterRangeMillis`) return `long[]`, not a Collection (null means "no date filter / All").
+### 3.2 PMD `7.24.0` — `173 → 170` violations (across `64` files)
 
-### 3.3 SpotBugs `4.10.5` — **97 findings**
+| Rule | Priority | Baseline | Final | Delta |
+|---|---|---:|---:|---:|
+| `ExcessiveParameterList` (`minimum=7`) | P3 | 61 | 61 | 0 |
+| `CyclomaticComplexity` (`method=15, class=80`) | P3 | 45 | 43 | -2 |
+| `GodClass` | P3 | 19 | 19 | 0 |
+| `NcssCount` (`method=50, class=400`) | P3 | 19 | 18 | -1 |
+| `AvoidInstantiatingObjectsInLoops` | P3 | 18 | 18 | 0 |
+| `ReturnEmptyCollectionRatherThanNull` | P1 | 6 | 6 | 0 |
+| `UnusedPrivateField` | P3 | 2 | 2 | 0 |
+| `CollapsibleIfStatements` | P3 | 2 | 2 | 0 |
+| `CompareObjectsWithEquals` | P3 | 1 | 1 | 0 |
+| **Total (P1 / P3)** | — | **173** (6 P1 / 167 P3) | **170** (6 P1 / 164 P3) | **-3** (0 P1 / -3 P3) |
+
+*Resolved PMD violations:*
+- `BackupImportManager.validatePayloadIntegrityAndMedia` (`5a8cf85`): removed `CyclomaticComplexity` (89) and `NcssCount` (97).
+- `TripRepository.resolveFilterRangeMillis` (`a89698b`): removed `CyclomaticComplexity` (16); class total CC dropped from `103` (highest `16`) to `98` (highest `9`).
+
+> **Intentional P1 `ReturnEmptyCollectionRatherThanNull` notes (6 total):**
+> - Two findings in `BackupImportManager.java:1076,1104` (`safeCollectCommittedMediaPaths`) are **intentional fail-safe design** from commit `24521dd`: returning `null` represents an unknown database reference state so media cleanup never deletes potentially referenced user files, whereas an empty `Set` means lookup succeeded with zero references.
+> - Four findings in `TripRepository.java:577,585,598,613` (`resolveFilterRangeMillis` / `parseCustomRangeMillis`) return `long[]` (not a Collection), where `null` is the established contract meaning "All / no date filter / invalid input".
+
+### 3.3 SpotBugs `4.10.5` — `97 → 97` findings (0 on refactored targets)
+
 - **By confidence:** High (`1`): **5**, Normal (`2`): **92**, Low (`3`): **0**
-- **By rank band:** Scary (`5–9`): **6**, Troubling (`10–14`): **71**, Of Concern (`15–20`): **20**
+- **By rank band:** Scary (`5–9`): **6** (Rank 6: `3`, Rank 7: `3`), Troubling (`10–14`): **71** (Rank 13: `6`, Rank 14: `65`), Of Concern (`15–20`): **20** (Rank 15: `2`, Rank 16: `6`, Rank 17: `7`, Rank 18: `4`, Rank 20: `1`)
+- **By category:** `MT_CORRECTNESS`: **65**, `STYLE`: **15**, `BAD_PRACTICE`: **7**, `MALICIOUS_CODE`: **4**, `CORRECTNESS`: **4**, `SECURITY`: **2**
 
 | Bug Type | Count | Notes |
 |---|---:|---|
@@ -99,21 +124,32 @@ Command executed:
 | `NP_NULL_ON_SOME_PATH` | 3 | **Rank 6, High confidence** in `PitStopRouteMapView` (`L117, L404, L477`) |
 | `EQ_COMPARETO_USE_OBJECT_EQUALS` | 2 | `compareTo` without `equals` |
 | `SING_SINGLETON_GETTER_NOT_SYNCHRONIZED` | 1 | **Rank 7** in `RepositoryProvider:74` |
-| `USO_UNSAFE_METHOD_SYNCHRONIZATION` / `STATIC` | 2 | **Rank 7** in `MockDataProvider:42` |
+| `USO_UNSAFE_METHOD_SYNCHRONIZATION` | 1 | **Rank 7** in `MockDataProvider:42` |
+| `USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION` | 1 | **Rank 7** in `MockDataProvider:42` |
 | `VA_FORMAT_STRING_USES_NEWLINE` | 1 | `\n` instead of `%n` in format string |
 | `VO_VOLATILE_INCREMENT` | 1 | Non-atomic increment of `volatile` field |
 
-### 3.4 Android Lint (`lintDebug`) — **1 local error (0 code errors), 654 warnings**
-- **Fixed in commit `61920f0`:** `MissingPermission` error at `ActivityTransitionManager.java:165` (`unregister(Context)` now checks `hasActivityRecognitionPermission(context)` and handles `SecurityException` explicitly; existing `sUnregisterObserverForTesting` hook preserved).
-- **Remaining non-code error:** `PropertyEscape` at gitignored `local.properties:1` (machine-local SDK path separator warning; file intentionally not modified or committed).
-- **Warnings (`654`):** Unchanged UI/XML/Gradle warnings (`267 HardcodedText`, `207 SetTextI18n`, `57 UnusedResources`, `26 Autofill`, `22 Overdraw`, etc.) — out of scope for Phase C core refactoring.
+*Refactored-target cleanliness:* `GeoUtils`, `LocationSampleFilter`, `LocationSample`, `PetrolStation`, and `TripRepository*` (including `TripFilterPreset`) all report **0** SpotBugs findings.
 
-### 3.5 Size & Duplication Baseline Metrics
-- **Longest method overall (Checkstyle `MethodLength`, non-empty lines):** **179 lines** (`boundary/FuelActivity.java:101`)
-- **Longest core-logic method (Checkstyle `MethodLength`, non-empty lines):** **147 lines** (`data/backup/BackupImportManager.java:730`, `validatePayloadIntegrityAndMedia`; PMD `NcssCount` = `97`, `CyclomaticComplexity` = `89`)
-- **Known duplicated-code clusters:** **2 major clusters (7 occurrences):**
-  1. Triplicated Haversine distance formula + magic Earth-radius literals (`6371.0`/`6371000.0`) across `LocationSampleFilter.java:86-93`, `LocationSample.java:37-45`, `PetrolStation.java:19-26`.
-  2. Maintenance due-date calculation (`Instant → ZoneId → LocalDate.plusDays → atStartOfDay`) duplicated 4 times across `MaintenanceItem.java:95-97,128-130` and `MaintenanceRepository.java:103-105,130-132`.
+### 3.4 Android Lint (`lintDebug`) — `1` local error (`0` code errors), `654` warnings
+
+- **Fixed in commit `61920f0`:** `MissingPermission` error at `ActivityTransitionManager.java:165` (`unregister(Context)` now checks `hasActivityRecognitionPermission(context)` and handles `SecurityException` explicitly; existing `sUnregisterObserverForTesting` hook preserved).
+- **Remaining non-code error:** `PropertyEscape` at gitignored `local.properties:1` (machine-local Windows path separator formatting; file intentionally not modified or committed).
+- **Warnings (`654`):** Unchanged UI/XML/Gradle warnings baseline → final (`HardcodedText`, `SetTextI18n`, `UnusedResources`, `Autofill`, `Overdraw`, etc.) — out of scope for Phase C core-logic refactoring.
+
+### 3.5 Size & Duplication Metrics (Baseline vs. Final)
+
+- **Longest method overall (Checkstyle `MethodLength`, non-empty lines):** `179` lines (`boundary/FuelActivity.java:101`, `onCreate`) — unchanged (UI screen, out of scope).
+- **Longest core-logic method (Checkstyle `MethodLength`, non-empty lines):**
+  - Baseline: `147` lines (`data/backup/BackupImportManager.java:730`, `validatePayloadIntegrityAndMedia`; PMD `NcssCount` = `97`, `CyclomaticComplexity` = `89`).
+  - Final: `145` lines (`data/backup/BackupImportManager.java:364`, `restoreStagedBackupInternal`), while `validatePayloadIntegrityAndMedia` dropped to **`19` source lines** (`L731–L749`).
+- **Duplicated-code clusters (same static source scan used for baseline):**
+  - Baseline: **2 clusters (7 occurrences)**:
+    1. Haversine formula + magic Earth-radius literals (`6371.0` / `6371000.0`) duplicated **3 times** across `LocationSampleFilter.java:86-93`, `LocationSample.java:37-45`, `PetrolStation.java:19-26`.
+    2. Maintenance due-date math (`atZone → toLocalDate → plusDays → atStartOfDay`) duplicated **4 times** across `MaintenanceItem.java:95-97,128-130` and `MaintenanceRepository.java:103-105,130-132`.
+  - Final: **1 cluster (4 occurrences)**:
+    1. Haversine formula consolidated **3 → 1** into `utils/GeoUtils.java:17-34` (`EARTH_RADIUS_KM = 6371.0`, `METERS_PER_KM = 1000.0`).
+    2. Maintenance due-date math (**4 occurrences** across `MaintenanceItem.java:96-97,129-130` and `MaintenanceRepository.java:104-105,131-132`) remains transparently deferred as `CS-005`.
 
 ---
 
@@ -122,5 +158,9 @@ Command executed:
 - **Checkstyle:** `app/build/reports/checkstyle/main.xml` and `app/build/reports/checkstyle/main.html`
 - **PMD:** `app/build/reports/pmd/main.xml` and `app/build/reports/pmd/main.html`
 - **SpotBugs:** `app/build/reports/spotbugs/debug.xml` and `app/build/reports/spotbugs/debug.html`
-- **Android Lint:** `app/build/reports/lint-results-debug.xml` and `app/build/reports/lint-results-debug.html`
-- **JaCoCo:** `app/build/reports/jacoco/{core,full,service}/`
+- **Android Lint:** `app/build/reports/lint-results-debug.html` and `app/build/reports/lint-results-debug.sarif`
+- **JaCoCo XML reports:**
+  - `app/build/reports/jacoco/core/jacocoCoreLogicTestReport.xml`
+  - `app/build/reports/jacoco/full/jacocoFullTestReport.xml`
+  - `app/build/reports/jacoco/service/jacocoServiceTestReport.xml`
+- **Unit test XML results:** `app/build/test-results/testDebugUnitTest/`
