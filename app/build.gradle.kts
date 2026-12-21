@@ -386,6 +386,24 @@ tasks.register<Javadoc>("generateDebugJavadoc") {
     }
 }
 
+tasks.register<Checkstyle>("verifyJavadocCompleteness") {
+    group = "verification"
+    description = "Fails if any public class, interface, enum, constructor, or method lacks Javadoc."
+    source = fileTree(mainJavaSrcDir) {
+        include("**/*.java")
+    }
+    classpath = files()
+    configFile = rootProject.file("config/checkstyle/javadoc-completeness.xml")
+    isIgnoreFailures = false
+    isShowViolations = false
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/checkstyle/javadoc-completeness.xml"))
+        html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.file("reports/checkstyle/javadoc-completeness.html"))
+    }
+}
+
 dependencies {
     implementation(libs.activity.ktx)
     implementation(libs.appcompat)
