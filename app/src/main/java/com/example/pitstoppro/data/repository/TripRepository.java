@@ -17,7 +17,9 @@ import com.example.pitstoppro.data.mapper.EntityMapper;
 import com.example.pitstoppro.entity.LocationSample;
 import com.example.pitstoppro.entity.Trip;
 import com.example.pitstoppro.entity.TripStatus;
+import com.example.pitstoppro.utils.PitStopLogger;
 
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -32,6 +34,8 @@ public class TripRepository {
     public static final String SOURCE_AUTO_GPS = "AUTO_GPS";
     public static final String SOURCE_MANUAL_GPS = "MANUAL_GPS";
     public static final String SOURCE_MANUAL_ENTRY = "MANUAL_ENTRY";
+    private static final String TAG = "TripRepository";
+    private static final String CUSTOM_FILTER_PREFIX = "custom:";
 
     private final PitStopDatabase db;
     private final TripDao tripDao;
@@ -563,61 +567,109 @@ public class TripRepository {
         return EntityMapper.toDomain(entity);
     }
 
-    /** Resolves inclusive [startMs, endMs] bounds for preset or "Custom: YYYY-MM-DD..YYYY-MM-DD" filters, or null for all trips. */
+    /**
+     * Resolves inclusive {@code [startMs, endMs]} bounds for named preset periods or
+     * {@code "Custom: YYYY-MM-DD..YYYY-MM-DD"} filters, or {@code null} for all trips / invalid input.
+     */
     public static long[] resolveFilterRangeMillis(String filterPeriod, LocalDateTime referenceNow) {
-        if (filterPeriod == null) return null;
-        String trimmed = filterPeriod.trim();
+        String trimmed = filterPeriod == null ? "" : filterPeriod.trim();
         if (trimmed.isEmpty() || "All".equalsIgnoreCase(trimmed)) {
             return null;
         }
+        if (trimmed.toLowerCase(Locale.US).startsWith(CUSTOM_FILTER_PREFIX)) {
+            String customSpec = trimmed.substring(CUSTOM_FILTER_PREFIX.length()).trim();
+            return parseCustomRangeMillis(customSpec);
+        }
+        TripFilterPreset preset = TripFilterPreset.fromLabel(trimmed);
+        if (preset == null) {
+            return null;
+        }
         LocalDateTime now = referenceNow != null ? referenceNow : LocalDateTime.now();
+        long startMs = PitStopTypeConverters.fromLocalDateTime(
+                preset.computeStartDate(now.toLocalDate()).atStartOfDay());
         long endMs = PitStopTypeConverters.fromLocalDateTime(now);
+        return new long[]{startMs, endMs};
+    }
 
-        if ("Today".equalsIgnoreCase(trimmed)) {
-            long startMs = PitStopTypeConverters.fromLocalDateTime(now.toLocalDate().atStartOfDay());
-            return new long[]{startMs, endMs};
+    private static long[] parseCustomRangeMillis(String spec) {
+        String[] parts = spec.split("\\.\\.");
+        if (parts.length != 2) {
+            PitStopLogger.warn(TAG, "Ignoring malformed custom trip filter range: " + spec);
+            return null;
         }
-        if ("This Week".equalsIgnoreCase(trimmed) || "Last 7 Days".equalsIgnoreCase(trimmed)) {
-            long startMs = PitStopTypeConverters.fromLocalDateTime(now.toLocalDate().minusDays(7).atStartOfDay());
-            return new long[]{startMs, endMs};
+        try {
+            LocalDate start = LocalDate.parse(parts[0].trim());
+            LocalDate end = LocalDate.parse(parts[1].trim());
+            if (end.isBefore(start)) {
+                LocalDate tmp = start;
+                start = end;
+                end = tmp;
+            }
+            long startMs = PitStopTypeConverters.fromLocalDateTime(start.atStartOfDay());
+            long rangeEndMs = PitStopTypeConverters.fromLocalDateTime(end.plusDays(1).atStartOfDay()) - 1L;
+            return new long[]{startMs, rangeEndMs};
+        } catch (DateTimeException ex) {
+            PitStopLogger.warn(TAG, "Ignoring malformed custom trip filter range: " + spec, ex);
+            return null;
         }
-        if ("This Month".equalsIgnoreCase(trimmed)) {
-            long startMs = PitStopTypeConverters.fromLocalDateTime(now.toLocalDate().withDayOfMonth(1).atStartOfDay());
-            return new long[]{startMs, endMs};
+    }
+
+    private enum TripFilterPreset {
+        TODAY("Today") {
+            @Override
+            LocalDate computeStartDate(LocalDate today) {
+                return today;
+            }
+        },
+        LAST_3_DAYS("Last 3 Days") {
+            @Override
+            LocalDate computeStartDate(LocalDate today) {
+                return today.minusDays(3);
+            }
+        },
+        THIS_WEEK("This Week", "Last 7 Days") {
+            @Override
+            LocalDate computeStartDate(LocalDate today) {
+                return today.minusDays(7);
+            }
+        },
+        THIS_MONTH("This Month") {
+            @Override
+            LocalDate computeStartDate(LocalDate today) {
+                return today.withDayOfMonth(1);
+            }
+        },
+        LAST_30_DAYS("Last 30 Days") {
+            @Override
+            LocalDate computeStartDate(LocalDate today) {
+                return today.minusDays(30);
+            }
+        },
+        LAST_90_DAYS("Last 90 Days") {
+            @Override
+            LocalDate computeStartDate(LocalDate today) {
+                return today.minusDays(90);
+            }
+        };
+
+        private final String[] labels;
+
+        TripFilterPreset(String... labels) {
+            this.labels = labels.clone();
         }
-        if ("Last 3 Days".equalsIgnoreCase(trimmed)) {
-            long startMs = PitStopTypeConverters.fromLocalDateTime(now.toLocalDate().minusDays(3).atStartOfDay());
-            return new long[]{startMs, endMs};
-        }
-        if ("Last 30 Days".equalsIgnoreCase(trimmed)) {
-            long startMs = PitStopTypeConverters.fromLocalDateTime(now.toLocalDate().minusDays(30).atStartOfDay());
-            return new long[]{startMs, endMs};
-        }
-        if ("Last 90 Days".equalsIgnoreCase(trimmed)) {
-            long startMs = PitStopTypeConverters.fromLocalDateTime(now.toLocalDate().minusDays(90).atStartOfDay());
-            return new long[]{startMs, endMs};
-        }
-        if (trimmed.toLowerCase(Locale.US).startsWith("custom:")) {
-            String spec = trimmed.substring("custom:".length()).trim();
-            String[] parts = spec.split("\\.\\.");
-            if (parts.length == 2) {
-                try {
-                    LocalDate start = LocalDate.parse(parts[0].trim());
-                    LocalDate end = LocalDate.parse(parts[1].trim());
-                    if (end.isBefore(start)) {
-                        LocalDate tmp = start;
-                        start = end;
-                        end = tmp;
+
+        abstract LocalDate computeStartDate(LocalDate today);
+
+        static TripFilterPreset fromLabel(String trimmedLabel) {
+            for (TripFilterPreset preset : values()) {
+                for (String alias : preset.labels) {
+                    if (alias.equalsIgnoreCase(trimmedLabel)) {
+                        return preset;
                     }
-                    long startMs = PitStopTypeConverters.fromLocalDateTime(start.atStartOfDay());
-                    long rangeEndMs = PitStopTypeConverters.fromLocalDateTime(end.plusDays(1).atStartOfDay()) - 1L;
-                    return new long[]{startMs, rangeEndMs};
-                } catch (RuntimeException ignored) {
-                    return null;
                 }
             }
+            return null;
         }
-        return null;
     }
 
     public List<Trip> getTripsForVehicleSync(long vehicleId, String filterPeriod) {
