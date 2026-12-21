@@ -3,6 +3,7 @@ import com.github.spotbugs.snom.SpotBugsTask
 import org.gradle.api.plugins.quality.Checkstyle
 import org.gradle.api.plugins.quality.Pmd
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
 import org.gradle.testing.jacoco.tasks.JacocoReport
 
 plugins {
@@ -25,18 +26,24 @@ val localProps = Properties().apply {
         propsFile.inputStream().use { load(it) }
     }
 }
-val debugAiBackendUrl = (localProps.getProperty("AI_BACKEND_BASE_URL") ?: "http://10.0.2.2:8000/")
+fun resolveBackendSetting(key: String, defaultValue: String): String {
+    val fromLocal = localProps.getProperty(key)?.trim()
+    if (!fromLocal.isNullOrEmpty()) return fromLocal
+    val fromEnv = providers.environmentVariable(key).orNull?.trim()
+    if (!fromEnv.isNullOrEmpty()) return fromEnv
+    return defaultValue
+}
+
+val debugAiBackendUrl = resolveBackendSetting("AI_BACKEND_BASE_URL", "http://10.0.2.2:8000/")
     .let { if (it.endsWith("/")) it else "$it/" }
     .replace("\"", "")
-val releaseAiBackendUrl = (localProps.getProperty("AI_BACKEND_RELEASE_URL") ?: "https://api.pitstoppro.invalid/")
+val releaseAiBackendUrl = resolveBackendSetting("AI_BACKEND_RELEASE_URL", "https://api.pitstoppro.invalid/")
     .let { if (it.endsWith("/")) it else "$it/" }
     .replace("\"", "")
-val debugAiBackendToken = (localProps.getProperty("AI_BACKEND_ACCESS_TOKEN") ?: "")
-    .trim()
+val debugAiBackendToken = resolveBackendSetting("AI_BACKEND_ACCESS_TOKEN", "")
     .replace("\\", "\\\\")
     .replace("\"", "")
-val releaseAiBackendToken = (localProps.getProperty("AI_BACKEND_RELEASE_ACCESS_TOKEN") ?: "")
-    .trim()
+val releaseAiBackendToken = resolveBackendSetting("AI_BACKEND_RELEASE_ACCESS_TOKEN", "")
     .replace("\\", "\\\\")
     .replace("\"", "")
 
@@ -180,6 +187,31 @@ tasks.register<JacocoReport>("jacocoCoreLogicTestReport") {
         html.required.set(true)
         html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/core/html"))
         csv.required.set(false)
+    }
+}
+
+tasks.register<JacocoCoverageVerification>("jacocoCoreCoverageVerification") {
+    group = "verification"
+    description = "Verifies core business-logic LINE coverage is at least 70%."
+    dependsOn("testDebugUnitTest")
+    classDirectories.setFrom(
+        debugClassesDir.map { dir ->
+            fileTree(dir) {
+                include(coreLogicCoverageIncludes)
+                exclude(generatedCoverageExcludes)
+            }
+        }
+    )
+    sourceDirectories.setFrom(files(mainJavaSrcDir))
+    executionData.setFrom(debugUnitTestExecData)
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.70".toBigDecimal()
+            }
+        }
     }
 }
 
