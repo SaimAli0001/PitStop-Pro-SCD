@@ -26,11 +26,13 @@ public class ReceiptData {
         this.confidence = confidence;
     }
 
+    /** Returns {@code true} when minimum OCR-extracted fields needed for user review are present. */
     public boolean hasRequiredFields() {
         return amountText != null && !amountText.trim().isEmpty()
                 && merchantText != null && !merchantText.trim().isEmpty();
     }
 
+    /** Converts extracted OCR fields into an unconfirmed {@link ExpenseDraft} for review before saving. */
     public ExpenseDraft toExpenseDraft() {
         return new ExpenseDraft(merchantText, amountText, pricePerLitreText, litresText, dateText);
     }

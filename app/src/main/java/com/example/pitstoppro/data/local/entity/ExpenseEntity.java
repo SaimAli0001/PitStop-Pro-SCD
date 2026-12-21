@@ -8,6 +8,11 @@ import androidx.room.PrimaryKey;
 
 import java.math.BigDecimal;
 
+/**
+ * Room entity mapping table {@code expenses}, the unified ledger row for fuel, service, and
+ * general vehicle spending ({@link #TYPE_FUEL}, {@link #TYPE_SERVICE}, {@link #TYPE_GENERAL}).
+ * Cascades on delete of {@link VehicleEntity} and clears {@code receipt_id} if its {@link ReceiptDataEntity} is removed.
+ */
 @Entity(
         tableName = "expenses",
         foreignKeys = {

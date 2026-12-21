@@ -17,6 +17,7 @@ import java.io.IOException;
  * On-device ML Kit Latin Text Recognition processor for scanned fuel and workshop receipts.
  */
 public final class ReceiptOcrProcessor {
+    /** Callback delivering extracted receipt fields or an error message on completion. */
     public interface Callback {
         void onSuccess(ReceiptTextParser.ParsedReceipt parsed, String rawText);
         void onError(String message);

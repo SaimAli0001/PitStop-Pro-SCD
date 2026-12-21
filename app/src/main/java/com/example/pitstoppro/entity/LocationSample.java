@@ -32,10 +32,17 @@ public class LocationSample {
         this.accepted = accepted;
     }
 
+    /** Returns {@code true} when horizontal accuracy is strictly positive and at most 50 metres. */
     public boolean isValid() {
         return accuracyM > 0f && accuracyM <= 50f;
     }
 
+    /**
+     * Computes great-circle distance in kilometres to {@code p} via {@link GeoUtils#haversineKm}.
+     *
+     * @param p target sample, or {@code null}
+     * @return distance in kilometres, or {@code 0.0} when {@code p} is {@code null}
+     */
     public double distanceFrom(LocationSample p) {
         if (p == null) return 0.0;
         return GeoUtils.haversineKm(this.latitude, this.longitude, p.latitude, p.longitude);

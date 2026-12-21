@@ -54,6 +54,7 @@ public final class BackupExportManager {
 
     private BackupExportManager() {}
 
+    /** Serializable JSON root payload containing all 12 Room tables and exported app settings. */
     public static final class BackupPayload {
         public int schemaVersion = BACKUP_SCHEMA_VERSION;
         public String appVersion;
@@ -73,6 +74,7 @@ public final class BackupExportManager {
         public List<ReceiptDataEntity> receiptData = new ArrayList<>();
         public List<DiagnosticSessionEntity> diagnosticSessions = new ArrayList<>();
 
+        /** Returns the total number of database rows across all 12 entity lists in this payload. */
         public int totalRecordCount() {
             return vehicles.size() + odometerAdjustments.size() + trips.size()
                     + locationSamples.size() + petrolStations.size() + expenses.size()
@@ -81,6 +83,7 @@ public final class BackupExportManager {
         }
     }
 
+    /** Immutable outcome summarizing a completed or failed ZIP backup export. */
     public static final class ExportResult {
         public final boolean success;
         public final int recordCount;

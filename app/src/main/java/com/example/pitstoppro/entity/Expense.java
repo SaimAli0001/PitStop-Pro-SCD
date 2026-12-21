@@ -25,6 +25,7 @@ public abstract class Expense {
         this.subtitleLabel = subtitleLabel;
     }
 
+    /** Returns {@code true} when base expense invariants (such as non-negative amount) are satisfied. */
     public boolean validate() {
         return amountPKR != null && amountPKR.compareTo(BigDecimal.ZERO) >= 0
                 && description != null && !description.trim().isEmpty();

@@ -25,6 +25,13 @@ public class BackupPersistenceException extends PitStopException {
     private final Phase phase;
     private final boolean databaseCommitted;
 
+    /**
+     * Creates a backup/CSV persistence exception without an underlying cause.
+     *
+     * @param phase lifecycle phase where the failure occurred
+     * @param databaseCommitted {@code true} if the Room transaction already committed
+     * @param message failure description safe for user feedback and logs
+     */
     public BackupPersistenceException(@NonNull Phase phase,
                                       boolean databaseCommitted,
                                       @NonNull String message) {
@@ -33,6 +40,14 @@ public class BackupPersistenceException extends PitStopException {
         this.databaseCommitted = databaseCommitted;
     }
 
+    /**
+     * Creates a backup/CSV persistence exception wrapping the original failure cause.
+     *
+     * @param phase lifecycle phase where the failure occurred
+     * @param databaseCommitted {@code true} if the Room transaction already committed
+     * @param message failure description safe for user feedback and logs
+     * @param cause underlying I/O, JSON, or SQLite exception, or {@code null}
+     */
     public BackupPersistenceException(@NonNull Phase phase,
                                       boolean databaseCommitted,
                                       @NonNull String message,
@@ -42,11 +57,13 @@ public class BackupPersistenceException extends PitStopException {
         this.databaseCommitted = databaseCommitted;
     }
 
+    /** Returns the backup/CSV lifecycle phase in which this failure occurred. */
     @NonNull
     public Phase getPhase() {
         return phase;
     }
 
+    /** Returns {@code true} when the Room restore transaction had already committed before failure. */
     public boolean isDatabaseCommitted() {
         return databaseCommitted;
     }

@@ -53,6 +53,7 @@ public class AppDataRepository {
         this.expenseRepository = expenseRepository;
     }
 
+    /** Outcome returned after a full or per-vehicle ZIP backup export attempt. */
     public static final class BackupExportOutcome {
         public final boolean success;
         public final int recordCount;
@@ -67,6 +68,7 @@ public class AppDataRepository {
         }
     }
 
+    /** Outcome returned after a streaming RFC-4180 CSV fuel or expense export attempt. */
     public static final class CsvExportOutcome {
         public final boolean success;
         public final int rowCount;
@@ -81,6 +83,7 @@ public class AppDataRepository {
         }
     }
 
+    /** Opaque handle wrapping a validated staged backup archive awaiting restore confirmation. */
     public static final class StagedBackupHandle {
         private final BackupImportManager.StagedBackup staged;
         public final boolean valid;
@@ -116,6 +119,7 @@ public class AppDataRepository {
         }
     }
 
+    /** Outcome returned after executing a full backup restore, preserving pre/post-commit failure semantics. */
     public static final class BackupRestoreOutcome {
         public final boolean success;
         public final int restoredRecordCount;

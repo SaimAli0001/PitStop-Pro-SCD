@@ -341,6 +341,7 @@ public class FuelController {
         fallbackRepo.updateFuelRecord(record);
     }
 
+    /** Combined fuel tab payload holding active vehicle context, fuel history, and economy summary. */
     public static class FuelTabBundle {
         public final Vehicle activeVehicle;
         public final List<FuelRecord> records;
@@ -353,6 +354,7 @@ public class FuelController {
         }
     }
 
+    /** Validation and persistence outcome returned when saving a fuel entry. */
     public static class SaveFuelResult {
         public final FuelRecord record;
         public final String errorMessage;
@@ -363,6 +365,7 @@ public class FuelController {
         }
     }
 
+    /** Prefilled station context forwarded from a confirmed petrol-station prompt notification. */
     public static final class StationPromptContext {
         public final String stationName;
         public final String placeId;

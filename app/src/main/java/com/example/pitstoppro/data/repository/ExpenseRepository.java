@@ -121,6 +121,7 @@ public class ExpenseRepository {
         });
     }
 
+    /** Aggregated expense ledger rows, category totals, monthly totals, and cost-per-km summary for one vehicle. */
     public static class ExpenseAnalyticsBundle {
         public final List<Expense> expenses;
         public final Map<String, Double> categoryTotals;

@@ -29,6 +29,7 @@ public class AutoTripPromptReceiver extends BroadcastReceiver {
     public static final String EXTRA_TRIP_ID = "extra_auto_trip_id";
     public static final String EXTRA_NOTIFICATION_ID = "extra_auto_notif_id";
 
+    /** Delegate handling user actions dispatched from the auto-drive prompt notification. */
     public interface ActionHandler {
         void onConfirm(long tripId);
         void onReject(long tripId);

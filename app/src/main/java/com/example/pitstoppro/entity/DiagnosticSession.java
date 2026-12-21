@@ -39,6 +39,7 @@ public class DiagnosticSession {
         this.status = "COMPLETED";
     }
 
+    /** Marks this diagnostic session as failed when the AI backend request cannot complete. */
     public void markFailed() {
         this.status = "OFFLINE";
     }

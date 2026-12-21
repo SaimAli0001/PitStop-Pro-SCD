@@ -18,6 +18,13 @@ public class PetrolStation {
         this.address = address;
     }
 
+    /**
+     * Computes great-circle distance in metres from this station to the supplied coordinates.
+     *
+     * @param lat latitude in decimal degrees
+     * @param lng longitude in decimal degrees
+     * @return distance in metres via {@link GeoUtils#haversineMeters}
+     */
     public double distanceFrom(double lat, double lng) {
         return GeoUtils.haversineMeters(this.latitude, this.longitude, lat, lng);
     }

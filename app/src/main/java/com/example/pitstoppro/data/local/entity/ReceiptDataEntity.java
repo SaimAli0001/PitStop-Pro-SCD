@@ -6,6 +6,11 @@ import androidx.room.ForeignKey;
 import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
+/**
+ * Room entity mapping table {@code receipt_data}, persisting on-device OCR receipt extractions,
+ * stored image paths, and user-confirmation review status ({@code DRAFT}/{@code CONFIRMED}).
+ * Cascades on delete of the owning {@link VehicleEntity}.
+ */
 @Entity(
         tableName = "receipt_data",
         foreignKeys = @ForeignKey(

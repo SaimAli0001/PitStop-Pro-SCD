@@ -308,6 +308,7 @@ public class FuelRepository {
         });
     }
 
+    /** Fuel history rows paired with recalculated full-tank economy metrics for one vehicle. */
     public static class FuelHistoryBundle {
         public final List<FuelRecord> records;
         public final FuelEconomySummary summary;

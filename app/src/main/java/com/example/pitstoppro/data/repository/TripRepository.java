@@ -84,6 +84,7 @@ public class TripRepository {
         tripDao.updateTrip(entity);
     }
 
+    /** Result of confirming a pending or candidate trip and applying its distance to the vehicle odometer. */
     public static final class TripConfirmationResult {
         public final boolean success;
         public final String errorMessage;
@@ -100,6 +101,7 @@ public class TripRepository {
         }
     }
 
+    /** Result of reassigning a candidate trip to a different vehicle and promoting it to active tracking. */
     public static final class TripReassignmentResult {
         public final boolean success;
         public final String errorMessage;

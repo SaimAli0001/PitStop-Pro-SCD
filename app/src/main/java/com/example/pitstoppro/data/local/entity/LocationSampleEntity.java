@@ -6,6 +6,10 @@ import androidx.room.ForeignKey;
 import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
+/**
+ * Room entity mapping table {@code location_samples}, storing raw and filtered GPS fixes recorded
+ * for a {@link TripEntity}. Cascades on delete of the parent trip.
+ */
 @Entity(
         tableName = "location_samples",
         foreignKeys = @ForeignKey(

@@ -6,6 +6,10 @@ import androidx.room.ForeignKey;
 import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
+/**
+ * Room entity mapping table {@code odometer_adjustments}, recording manual odometer corrections
+ * and audit reasons for a {@link VehicleEntity}. Cascades on delete of the parent vehicle.
+ */
 @Entity(
         tableName = "odometer_adjustments",
         foreignKeys = @ForeignKey(

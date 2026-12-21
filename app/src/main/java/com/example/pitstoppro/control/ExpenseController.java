@@ -165,6 +165,7 @@ public class ExpenseController {
         });
     }
 
+    /** Combined expenses tab payload with active vehicle, filtered rows, category totals, and monthly series. */
     public static class ExpensesTabBundle {
         public final Vehicle activeVehicle;
         public final List<Expense> expenses;

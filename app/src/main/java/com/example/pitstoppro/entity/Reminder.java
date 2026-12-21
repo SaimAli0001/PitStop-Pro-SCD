@@ -32,10 +32,12 @@ public class Reminder {
         this.createdAt = createdAt;
     }
 
+    /** Transitions the reminder status to {@code SENT} after notification dispatch. */
     public void markSent() {
         this.status = "SENT";
     }
 
+    /** Snoozes the reminder for the specified number of days from the current time. */
     public void snooze(int days) {
         this.status = "SNOOZED";
         this.snoozedUntil = System.currentTimeMillis() + (days * 86_400_000L);

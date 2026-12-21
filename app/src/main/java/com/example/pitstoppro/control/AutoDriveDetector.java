@@ -23,6 +23,7 @@ public class AutoDriveDetector {
     public static final long STATIONARY_END_DURATION_MS = 180_000L;
     public static final long NON_VEHICLE_STATIONARY_END_DURATION_MS = 90_000L;
 
+    /** Coarsened Activity Recognition motion state consumed by {@link AutoDriveDetector}. */
     public enum ActivityState {
         IN_VEHICLE,
         ON_BICYCLE,
@@ -33,12 +34,14 @@ public class AutoDriveDetector {
         UNKNOWN
     }
 
+    /** Decision outcome indicating whether current motion evidence stays idle, monitors, or promotes driving. */
     public enum DetectionDecision {
         NONE,
         SUPPRESSED_ACTIVITY,
         TRIGGER_CANDIDATE
     }
 
+    /** Timestamped GPS speed and accuracy observation evaluated by the auto-drive state machine. */
     public static final class SpeedObservation {
         public final double speedKmh;
         public final boolean hasSpeed;

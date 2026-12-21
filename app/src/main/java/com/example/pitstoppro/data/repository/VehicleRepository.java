@@ -68,6 +68,7 @@ public class VehicleRepository {
         this.settings = settings;
     }
 
+    /** Aggregated fuel expenditure and litre totals for a vehicle. */
     public static final class FuelTotals {
         public final double totalLitres;
         public final double totalSpendPkr;
@@ -197,6 +198,7 @@ public class VehicleRepository {
         return vehicleDao.countArchivedVehiclesSync();
     }
 
+    /** Minimal active-vehicle summary without KPI or history hydration for low-latency tracking paths. */
     public static final class LightweightVehicleSummary {
         public final long activeVehicleId;
         public final String activeVehicleName;
@@ -559,6 +561,7 @@ public class VehicleRepository {
         });
     }
 
+    /** Combined dashboard payload containing active vehicle KPIs, recent activity, and maintenance highlight. */
     public static class DashboardBundle {
         public final List<Vehicle> allVehicles;
         public final Vehicle activeVehicle;
@@ -574,6 +577,7 @@ public class VehicleRepository {
         }
     }
 
+    /** Archived vehicle summary paired with preserved record counts across dependent tables. */
     public static class ArchivedVehicleSummary {
         public final Vehicle vehicle;
         public final Long archivedAtMillis;

@@ -70,6 +70,7 @@ public final class NotificationHelper {
         sMaintenanceDispatchObserver = observer;
     }
 
+    /** Diagnostic snapshot reporting whether an Android notification channel is created and enabled. */
     public static final class ChannelHealth {
         public final boolean permissionGranted;
         public final boolean appNotificationsEnabled;
@@ -90,6 +91,7 @@ public final class NotificationHelper {
         }
     }
 
+    /** Outcome returned when attempting to post a system notification. */
     public static final class NotificationPostResult {
         public final boolean posted;
         public final int notificationId;
@@ -110,6 +112,7 @@ public final class NotificationHelper {
         }
     }
 
+    /** Abstraction allowing unit tests to intercept notification dispatches without posting to Android. */
     public interface NotificationDispatchSink {
         void notify(int notificationId, String channelId, String title, String message, String[] actions);
     }

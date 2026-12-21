@@ -54,12 +54,19 @@ public class Vehicle {
         this.archived = false;
     }
 
+    /**
+     * Updates the estimated current odometer when {@code km} is finite and non-negative.
+     *
+     * @param km candidate odometer reading in kilometres
+     * @return {@code true} if the odometer was updated; {@code false} for negative or non-finite values
+     */
     public boolean updateOdometer(double km) {
         if (!Double.isFinite(km) || km < 0) return false;
         this.currentOdometerKm = km;
         return true;
     }
 
+    /** Returns non-negative distance travelled since the starting odometer baseline (km). */
     public double totalDistanceKm() {
         return Math.max(0.0, currentOdometerKm - startingOdometerKm);
     }

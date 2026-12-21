@@ -2,6 +2,7 @@ package com.example.pitstoppro.entity;
 
 /** Unified recent activity entry for Dashboard and Vehicle Profile feeds. */
 public class ActivityFeedItem {
+    /** Category distinguishing trip, fuel, and service items in the Home recent activity feed. */
     public enum Type { TRIP, FUEL, SERVICE }
 
     private final Type type;

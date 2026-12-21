@@ -75,6 +75,7 @@ public final class BackupImportManager {
 
     private BackupImportManager() {}
 
+    /** Validated backup archive unpacked into a temporary staging directory prior to Room restore. */
     public static final class StagedBackup {
         public final boolean valid;
         public final String errorMessage;
@@ -115,6 +116,7 @@ public final class BackupImportManager {
         }
     }
 
+    /** Outcome summarizing a backup restore attempt, distinguishing pre-commit rollback from post-commit errors. */
     public static final class RestoreResult {
         public final boolean success;
         public final int restoredRecordCount;
@@ -129,10 +131,12 @@ public final class BackupImportManager {
         }
     }
 
+    /** Returns {@code true} while a restore transaction is actively executing. */
     public static boolean isRestoreInProgress() {
         return RESTORE_IN_PROGRESS.get();
     }
 
+    /** Deletes temporary staging files associated with {@code staged}, if present. */
     public static void cleanupStagedBackup(@Nullable StagedBackup staged) {
         if (staged != null && staged.stagingDir != null) {
             deleteRecursively(staged.stagingDir);

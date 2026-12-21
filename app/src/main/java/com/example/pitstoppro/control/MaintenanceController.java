@@ -171,6 +171,7 @@ public class MaintenanceController {
         fallbackRepo.logCompletedService(item, odometerKm, workshop, costPkr, notes, dateLabel);
     }
 
+    /** Combined maintenance overview bundle containing active vehicle and grouped maintenance items. */
     public static class MaintenanceTabBundle {
         public final Vehicle activeVehicle;
         public final List<MaintenanceItem> items;
@@ -181,6 +182,7 @@ public class MaintenanceController {
         }
     }
 
+    /** Detail bundle pairing a single maintenance item with its vehicle and historical service logs. */
     public static class MaintenanceDetailBundle {
         public final MaintenanceItem item;
         public final Vehicle vehicle;

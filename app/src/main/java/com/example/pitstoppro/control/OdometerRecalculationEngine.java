@@ -12,6 +12,7 @@ import java.util.List;
  * and recalculates before/after odometer bounds across remaining accepted trips.
  */
 public final class OdometerRecalculationEngine {
+    /** Immutable snapshot of a completed trip whose distance was applied to the vehicle odometer. */
     public static final class AppliedTripRecord {
         public final long tripId;
         public final double distanceKm;
@@ -29,6 +30,7 @@ public final class OdometerRecalculationEngine {
         }
     }
 
+    /** Immutable snapshot of a manual odometer adjustment used when replaying timeline events. */
     public static final class AdjustmentRecord {
         public final long adjustmentId;
         public final double newOdometerKm;
@@ -43,6 +45,7 @@ public final class OdometerRecalculationEngine {
         }
     }
 
+    /** Recomputed {@code before}/{@code after} odometer bounds for a single affected trip. */
     public static final class UpdatedTripBounds {
         public final long tripId;
         public final double beforeOdometerKm;
@@ -55,6 +58,7 @@ public final class OdometerRecalculationEngine {
         }
     }
 
+    /** Result of odometer timeline recalculation containing the new baseline and changed trip bounds. */
     public static final class RecalculationResult {
         public final boolean safe;
         public final double newCurrentOdometerKm;

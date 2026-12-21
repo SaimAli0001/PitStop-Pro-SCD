@@ -32,6 +32,7 @@ public class FuelRecord extends Expense {
         this.cycleEconomyKmL = cycleEconomyKmL;
     }
 
+    /** Computes fuel volume in litres from {@code amountPKR / pricePerLitre}, or {@code 0.0} when invalid. */
     public double calculateLitres() {
         if (getAmountPKR() == null || pricePerLitre == null
                 || pricePerLitre.compareTo(BigDecimal.ZERO) <= 0) {
@@ -46,6 +47,7 @@ public class FuelRecord extends Expense {
     }
 
     @Override
+    /** Validates fuel-record constraints (parent expense invariants, positive litres, and valid odometer). */
     public boolean validate() {
         return super.validate() && odometerKm >= 0 && litres > 0
                 && pricePerLitre != null && pricePerLitre.compareTo(BigDecimal.ZERO) > 0;

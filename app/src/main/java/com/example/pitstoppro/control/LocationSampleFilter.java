@@ -11,6 +11,7 @@ public final class LocationSampleFilter {
     public static final double MAX_IMPLIED_SPEED_KMH = 220.0;
     public static final double MIN_JITTER_DISTANCE_METERS = 5.0;
 
+    /** Candidate GPS fix evaluated for accuracy, implied speed jumps, and sub-5m jitter. */
     public static final class Sample {
         public final double latitude;
         public final double longitude;
@@ -28,6 +29,7 @@ public final class LocationSampleFilter {
         }
     }
 
+    /** Decision returned by {@link LocationSampleFilter} indicating acceptance, delta km, or rejection reason. */
     public static final class FilterResult {
         public final boolean accepted;
         public final double deltaDistanceKm;

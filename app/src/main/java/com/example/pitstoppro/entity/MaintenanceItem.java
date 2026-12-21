@@ -41,14 +41,23 @@ public class MaintenanceItem {
         this.status = status;
     }
 
+    /** Returns remaining distance (km) until {@code dueAtOdometerKm}; negative values indicate overdue distance. */
     public double remainingKm(double currentKm) {
         return dueAtOdometerKm - currentKm;
     }
 
+    /** Evaluates and updates {@link MaintenanceStatus} using the current odometer reading and system clock. */
     public MaintenanceStatus updateStatus(double currentKm) {
         return updateStatus(currentKm, System.currentTimeMillis());
     }
 
+    /**
+     * Evaluates and updates {@link MaintenanceStatus} against both odometer and optional calendar thresholds.
+     *
+     * @param currentKm vehicle's current estimated odometer (km)
+     * @param nowMillis reference timestamp in epoch milliseconds
+     * @return updated maintenance status
+     */
     public MaintenanceStatus updateStatus(double currentKm, long nowMillis) {
         boolean hasKmSchedule = intervalKm > 0;
         boolean hasDateSchedule = intervalDays != null && intervalDays > 0 && dueAtDate != null;
@@ -83,10 +92,17 @@ public class MaintenanceItem {
         return MaintenanceStatus.NOT_CONFIGURED;
     }
 
+    /** Resets service baseline to {@code km} at the current time and recalculates next due targets. */
     public void markServiced(double km) {
         markServiced(km, System.currentTimeMillis());
     }
 
+    /**
+     * Resets service baseline to {@code km} and {@code servicedAtMillis}, refreshing next due odometer/date.
+     *
+     * @param km odometer reading at completion (km)
+     * @param servicedAtMillis completion timestamp in epoch milliseconds
+     */
     public void markServiced(double km, long servicedAtMillis) {
         this.lastServiceOdometerKm = km;
         this.lastServiceAt = servicedAtMillis;

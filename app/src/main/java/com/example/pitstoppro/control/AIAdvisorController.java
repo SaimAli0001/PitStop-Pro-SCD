@@ -30,6 +30,7 @@ import retrofit2.Response;
 public class AIAdvisorController {
     private static final ExecutorService NETWORK_EXECUTOR = Executors.newCachedThreadPool();
 
+    /** Backend availability snapshot returned from the AI service {@code /health} probe. */
     public static final class HealthStatus {
         public final boolean reachable;
         public final boolean configured;
@@ -42,6 +43,7 @@ public class AIAdvisorController {
         }
     }
 
+    /** Result of one AI diagnostic question turn including persistence status and fallback error details. */
     public static final class DiagnoseTurnResult {
         public final DiagnosticSession session;
         public final String status;
@@ -200,6 +202,7 @@ public class AIAdvisorController {
         });
     }
 
+    /** Initial screen bundle carrying the active vehicle and persisted AI chat sessions. */
     public static class AssistantBundle {
         public final Vehicle activeVehicle;
         public final List<DiagnosticSession> sessions;

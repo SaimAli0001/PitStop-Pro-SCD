@@ -32,6 +32,7 @@ import okhttp3.Response;
  * Never floods public Overpass servers or claims live OSM success when network requests fail.
  */
 public class OverpassStationLookupProvider implements StationLookupProvider {
+    /** Raw HTTP status and body returned by an {@link HttpExecutor} call to Overpass. */
     public static final class HttpResult {
         public final int statusCode;
         public final String body;
@@ -42,6 +43,7 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
         }
     }
 
+    /** Strategy interface for issuing HTTP POST requests to the Overpass API (swappable in tests). */
     public interface HttpExecutor {
         HttpResult post(String endpointUrl, String queryBody) throws IOException;
     }

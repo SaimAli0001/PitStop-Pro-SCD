@@ -45,11 +45,13 @@ public class Trip {
         this.filterBucket = filterBucket;
     }
 
+    /** Transitions the trip to {@link TripStatus#ACTIVE} and records the current start timestamp. */
     public void start() {
         this.status = TripStatus.ACTIVE;
         this.startedAt = LocalDateTime.now();
     }
 
+    /** Accumulates positive {@code km} distance and advances {@code afterOdometerKm}. */
     public void addDistance(double km) {
         if (km > 0) {
             this.distanceKm += km;
@@ -57,6 +59,7 @@ public class Trip {
         }
     }
 
+    /** Marks the trip {@link TripStatus#COMPLETED} and records the current end timestamp. */
     public void complete() {
         this.status = TripStatus.COMPLETED;
         this.endedAt = LocalDateTime.now();

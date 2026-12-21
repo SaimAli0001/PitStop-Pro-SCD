@@ -17,6 +17,7 @@ public class AiDiagnoseRequestDto {
         this.vehicleContext = vehicleContext;
     }
 
+    /** Sanitized active-vehicle context sent to the FastAPI AI backend (excludes PII and GPS coordinates). */
     public static class VehicleContextDto {
         @SerializedName("make")
         public String make;

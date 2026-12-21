@@ -7,6 +7,10 @@ import androidx.room.PrimaryKey;
 
 import java.math.BigDecimal;
 
+/**
+ * Room entity mapping table {@code petrol_stations}, caching known or Overpass-discovered
+ * refuelling stations keyed uniquely by external {@code place_id}.
+ */
 @Entity(
         tableName = "petrol_stations",
         indices = {@Index(value = {"place_id"}, unique = true)}

@@ -52,6 +52,7 @@ public final class ActivityTransitionManager {
         if (callback != null) callback.onRegistrationResult(true, "Registration succeeded");
     }
 
+    /** Callback invoked after attempting to register Activity Recognition transitions. */
     public interface RegistrationCallback {
         void onRegistrationResult(boolean success, String statusDetail);
     }
