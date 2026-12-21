@@ -57,14 +57,16 @@ public class SettingsVersionLabelTest {
     }
 
     @Test
-    public void settingsActivity_displaysBuildConfigVersionNameWithoutHardcodedPatchZero() {
+    public void settingsActivity_displaysBuildConfigVersionNameWithoutHardcodedVersionLiteral() {
         ActivityController<SettingsActivity> controller = Robolectric.buildActivity(SettingsActivity.class).setup();
         SettingsActivity activity = controller.get();
         TextView aboutSub = activity.findViewById(R.id.tvSettingsAboutSub);
 
+        assertEquals("1.0.0", BuildConfig.VERSION_NAME);
         String expected = "v" + BuildConfig.VERSION_NAME + " • Local SQLite Storage";
         assertEquals(expected, aboutSub.getText().toString());
-        assertFalse(aboutSub.getText().toString().contains("v1.0.0"));
+        assertFalse(activity.getString(R.string.value_about_sub_format).contains("1.0"));
+        assertFalse(activity.getString(R.string.title_about_app_format).contains("1.0"));
         controller.pause().stop().destroy();
     }
 }
