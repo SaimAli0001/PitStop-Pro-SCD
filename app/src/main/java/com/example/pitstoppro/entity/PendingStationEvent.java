@@ -18,6 +18,22 @@ public final class PendingStationEvent {
     public final long detectedAtMs;
     public final boolean snoozed;
 
+    /**
+     * Creates an immutable pending station dwell event, normalizing {@code null} strings to empty
+     * strings and non-positive {@code stationId} values to {@code null}.
+     *
+     * @param eventId unique event identifier
+     * @param stationId persisted petrol station row ID, or {@code null} if non-positive/unlinked
+     * @param placeId external place identifier for the detected station
+     * @param stationName station display name
+     * @param latitude station latitude in decimal degrees
+     * @param longitude station longitude in decimal degrees
+     * @param vehicleId active vehicle identifier at detection time
+     * @param vehicleName vehicle display name at detection time
+     * @param tripId associated trip identifier
+     * @param detectedAtMs epoch timestamp (ms) when the dwell event was detected
+     * @param snoozed whether the prompt is currently snoozed
+     */
     public PendingStationEvent(String eventId, Long stationId, String placeId, String stationName,
                                double latitude, double longitude, long vehicleId, String vehicleName,
                                long tripId, long detectedAtMs, boolean snoozed) {
@@ -34,6 +50,7 @@ public final class PendingStationEvent {
         this.snoozed = snoozed;
     }
 
+    /** Returns {@code true} when {@link #placeId} is non-empty. */
     public boolean hasValidEvent() {
         return !placeId.isEmpty();
     }

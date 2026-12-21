@@ -10,8 +10,15 @@ public class AiDiagnoseRequestDto {
     @SerializedName("vehicle_context")
     public VehicleContextDto vehicleContext;
 
+    /** Creates an empty request DTO for deserialization or field-by-field population. */
     public AiDiagnoseRequestDto() {}
 
+    /**
+     * Creates a diagnostic request DTO with the user's question and sanitized vehicle context.
+     *
+     * @param question diagnostic question text
+     * @param vehicleContext non-PII active vehicle summary sent to the backend
+     */
     public AiDiagnoseRequestDto(String question, VehicleContextDto vehicleContext) {
         this.question = question;
         this.vehicleContext = vehicleContext;

@@ -14,6 +14,18 @@ public class FuelPriceInfo {
     public final boolean staleCache;
     public final boolean unsettled;
 
+    /**
+     * Creates a domain value object describing the current notified fuel price lookup state.
+     *
+     * @param supported whether automatic lookup supports the vehicle's fuel type
+     * @param productDisplayLabel user-facing fuel product label; {@code null} defaults to {@code ""}
+     * @param pricePerLitrePkr pump price in PKR per litre
+     * @param effectiveDateDisplay formatted effective date text; {@code null} defaults to {@code ""}
+     * @param sourceName attribution label; {@code null} defaults to {@code ""}
+     * @param validPrice whether {@code pricePerLitrePkr} represents a usable current rate
+     * @param staleCache whether the rate came from expired/fallback cache
+     * @param unsettled whether the latest published rate is marked unsettled
+     */
     public FuelPriceInfo(boolean supported,
                          String productDisplayLabel,
                          double pricePerLitrePkr,
@@ -32,11 +44,18 @@ public class FuelPriceInfo {
         this.unsettled = unsettled;
     }
 
+    /**
+     * Creates an unsupported {@link FuelPriceInfo} placeholder for manual fuel rate entry.
+     *
+     * @param rawFuelType original fuel type label; defaults to {@code "Other"} when blank
+     * @return unsupported price info with zero price
+     */
     public static FuelPriceInfo unsupported(String rawFuelType) {
         String label = rawFuelType == null || rawFuelType.trim().isEmpty() ? "Other" : rawFuelType.trim();
         return new FuelPriceInfo(false, label, 0.0, "", "", false, false, false);
     }
 
+    /** Returns {@code true} when the fuel type is supported and carries a valid positive price. */
     public boolean hasValidPrice() {
         return supported && validPrice && pricePerLitrePkr > 0.0;
     }

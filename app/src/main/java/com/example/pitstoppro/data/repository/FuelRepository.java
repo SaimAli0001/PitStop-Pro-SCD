@@ -48,6 +48,11 @@ public class FuelRepository {
     private final PetrolStationDao petrolStationDao;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
+    /**
+     * Creates a fuel repository backed by the given Room database.
+     *
+     * @param db Room database providing fuel, vehicle, trip, maintenance, receipt, and station DAOs
+     */
     public FuelRepository(PitStopDatabase db) {
         this.db = db;
         this.fuelDao = db.fuelDao();
@@ -58,6 +63,13 @@ public class FuelRepository {
         this.petrolStationDao = db.petrolStationDao();
     }
 
+    /**
+     * Synchronously retrieves all fuel records for a vehicle and recalculates in-memory
+     * cycle economy values via {@link FuelEconomyCalculator}.
+     *
+     * @param vehicleId target vehicle ID
+     * @return list of mapped {@link FuelRecord} domain objects with computed cycle economy
+     */
     public List<FuelRecord> getFuelHistorySync(long vehicleId) {
         List<FuelRecordWithExpense> joined = fuelDao.getFuelWithExpenseForVehicleSync(vehicleId);
         List<FuelRecord> records = joined.stream()
@@ -68,11 +80,36 @@ public class FuelRepository {
         return records;
     }
 
+    /**
+     * Synchronously computes the aggregated fuel economy summary across a vehicle's fuel history.
+     *
+     * @param vehicleId target vehicle ID
+     * @return calculated {@link FuelEconomySummary}
+     */
     public FuelEconomySummary getFuelEconomySummarySync(long vehicleId) {
         List<FuelRecord> records = getFuelHistorySync(vehicleId);
         return FuelEconomyCalculator.recalculateForVehicle(records);
     }
 
+    /**
+     * Synchronously persists a fuel entry and its linked 1:1 {@link ExpenseEntity} for a
+     * non-archived vehicle, validates any optional {@code stationId}, confirms an attached receipt,
+     * advances the vehicle odometer if higher, and recalculates persisted economy cycles.
+     *
+     * @param vehicleId target vehicle ID
+     * @param amountPkr total fill-up cost in PKR
+     * @param pricePerLitre fuel unit price per litre in PKR
+     * @param litres volume of fuel purchased in litres
+     * @param odometerKm odometer reading at fill-up in kilometres
+     * @param isFullTank {@code true} if the tank was filled completely
+     * @param fuelGrade fuel grade label
+     * @param stationName petrol station display name
+     * @param dateLabel formatted display date label
+     * @param stationId optional petrol station row ID (verified before persisting)
+     * @param receiptId optional linked receipt ID (marked {@code "CONFIRMED"} when valid)
+     * @param receiptPath optional permanent receipt image path
+     * @return created {@link FuelRecord}, or {@code null} if the vehicle is missing or archived
+     */
     public FuelRecord saveFuelEntrySync(long vehicleId, double amountPkr, double pricePerLitre,
                                         double litres, double odometerKm, boolean isFullTank,
                                         String fuelGrade, String stationName, String dateLabel,
@@ -130,6 +167,24 @@ public class FuelRepository {
                 BigDecimal.valueOf(pricePerLitre), isFullTank, fuelGrade, 0.0);
     }
 
+    /**
+     * Saves a fuel entry on {@link PitStopDatabase#DB_EXECUTOR} and posts the saved record (or
+     * {@code null} if the vehicle is missing or archived) to {@code callback} on the main thread.
+     *
+     * @param vehicleId target vehicle ID
+     * @param amountPkr total fill-up cost in PKR
+     * @param pricePerLitre fuel unit price per litre in PKR
+     * @param litres volume of fuel purchased in litres
+     * @param odometerKm odometer reading at fill-up in kilometres
+     * @param isFullTank {@code true} if the tank was filled completely
+     * @param fuelGrade fuel grade label
+     * @param stationName petrol station display name
+     * @param dateLabel formatted display date label
+     * @param stationId optional petrol station row ID
+     * @param receiptId optional linked receipt ID
+     * @param receiptPath optional permanent receipt image path
+     * @param callback main-thread callback receiving the saved {@link FuelRecord}, or {@code null}
+     */
     public void saveFuelEntryAsync(long vehicleId, double amountPkr, double pricePerLitre,
                                    double litres, double odometerKm, boolean isFullTank,
                                    String fuelGrade, String stationName, String dateLabel,
@@ -146,10 +201,25 @@ public class FuelRepository {
         });
     }
 
+    /**
+     * Synchronously deletes a fuel record inside a database transaction, recalculates fuel economy
+     * cycles, and rolls back the vehicle odometer only if the deleted entry matched the current max.
+     *
+     * @param fuelRecordId parent fuel expense ID to delete
+     * @return {@code true} if a matching fuel record was deleted
+     */
     public boolean deleteFuelRecordSync(long fuelRecordId) {
         return deleteFuelRecordInternal(fuelRecordId, null);
     }
 
+    /**
+     * Deletes a fuel record transactionally, invoking {@code postDeleteHookInTransaction} immediately
+     * after removing the parent expense row and before recalculating cycles and odometer bounds.
+     *
+     * @param fuelRecordId parent fuel expense ID to delete
+     * @param postDeleteHookInTransaction optional hook run inside the transaction after deletion
+     * @return {@code true} if the record was deleted
+     */
     @VisibleForTesting
     public boolean deleteFuelRecordInternal(long fuelRecordId, Runnable postDeleteHookInTransaction) {
         if (fuelRecordId <= 0) return false;
@@ -284,6 +354,13 @@ public class FuelRepository {
         }
     }
 
+    /**
+     * Synchronously recalculates full-tank economy cycles for a vehicle and persists each row's
+     * updated {@code cycleEconomyKmL} value back to Room.
+     *
+     * @param vehicleId target vehicle ID
+     * @return updated {@link FuelEconomySummary}
+     */
     public FuelEconomySummary recalculateAndPersistCyclesSync(long vehicleId) {
         List<FuelRecordWithExpense> joined = fuelDao.getFuelWithExpenseForVehicleSync(vehicleId);
         List<FuelRecord> domain = joined.stream()
@@ -297,6 +374,13 @@ public class FuelRepository {
         return summary;
     }
 
+    /**
+     * Loads a vehicle's fuel history and computed economy summary on
+     * {@link PitStopDatabase#DB_EXECUTOR}, delivering the bundle on the main thread.
+     *
+     * @param vehicleId target vehicle ID
+     * @param callback main-thread callback receiving the {@link FuelHistoryBundle}, or {@code null}
+     */
     public void getHistoryAndSummaryAsync(long vehicleId, ResultCallback<FuelHistoryBundle> callback) {
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
             List<FuelRecord> history = getFuelHistorySync(vehicleId);
@@ -313,6 +397,12 @@ public class FuelRepository {
         public final List<FuelRecord> records;
         public final FuelEconomySummary summary;
 
+        /**
+         * Creates a fuel history bundle.
+         *
+         * @param records vehicle fuel records with calculated cycle economy
+         * @param summary aggregated fuel economy summary
+         */
         public FuelHistoryBundle(List<FuelRecord> records, FuelEconomySummary summary) {
             this.records = records;
             this.summary = summary;

@@ -25,14 +25,32 @@ public final class ImageLoadUtils {
 
     private ImageLoadUtils() {}
 
+    /**
+     * Returns (and creates if missing) the temporary camera/picker captures directory under cache.
+     *
+     * @param context Android context providing the cache directory
+     * @return captures subdirectory
+     */
     public static File getCapturesDir(Context context) {
         return ensureSubDir(context.getCacheDir(), CAPTURES_DIR);
     }
 
+    /**
+     * Returns (and creates if missing) the permanent vehicle photos directory under internal files.
+     *
+     * @param context Android context providing the files directory
+     * @return permanent {@value #VEHICLE_PHOTOS_DIR} subdirectory
+     */
     public static File getVehiclePhotosDir(Context context) {
         return ensureSubDir(context.getFilesDir(), VEHICLE_PHOTOS_DIR);
     }
 
+    /**
+     * Returns (and creates if missing) the permanent receipt images directory under internal files.
+     *
+     * @param context Android context providing the files directory
+     * @return permanent {@value #RECEIPTS_DIR} subdirectory
+     */
     public static File getReceiptsDir(Context context) {
         return ensureSubDir(context.getFilesDir(), RECEIPTS_DIR);
     }
@@ -79,11 +97,22 @@ public final class ImageLoadUtils {
         }
     }
 
+    /**
+     * Deletes the file at {@code path} if non-blank and present; ignores {@code null} or blank paths.
+     *
+     * @param path absolute file path to delete, or {@code null}
+     */
     public static void deleteFileByPath(String path) {
         if (path == null || path.trim().isEmpty()) return;
         deleteQuietly(new File(path));
     }
 
+    /**
+     * Deletes all files inside permanent vehicle photos, permanent receipts, and the session
+     * captures cache directory.
+     *
+     * @param context Android context providing internal file and cache directories
+     */
     public static void clearAllPermanentMedia(Context context) {
         clearDir(getVehiclePhotosDir(context));
         clearDir(getReceiptsDir(context));
@@ -98,10 +127,26 @@ public final class ImageLoadUtils {
         }
     }
 
+    /**
+     * Creates a temporary JPEG file inside the captures cache directory.
+     *
+     * @param context Android context providing the captures directory
+     * @param prefix filename prefix prepended before an underscore and unique suffix
+     * @return newly created temporary file
+     * @throws IOException if the temporary file cannot be created
+     */
     public static File createTempCameraFile(Context context, String prefix) throws IOException {
         return File.createTempFile(prefix + "_", ".jpg", getCapturesDir(context));
     }
 
+    /**
+     * Exposes {@code file} via the app's configured {@link FileProvider} authority
+     * ({@code <packageName>.fileprovider}).
+     *
+     * @param context Android context providing the package name
+     * @param file file to share via content URI
+     * @return content {@link Uri} granting access through {@link FileProvider}
+     */
     public static Uri getUriForFile(Context context, File file) {
         return FileProvider.getUriForFile(
                 context,
@@ -109,6 +154,15 @@ public final class ImageLoadUtils {
                 file);
     }
 
+    /**
+     * Copies content from {@code sourceUri} into a new temporary JPEG file in the captures cache.
+     * Cleans up the destination file and returns {@code null} on failure.
+     *
+     * @param context Android context providing the {@link android.content.ContentResolver} and cache dir
+     * @param sourceUri source content URI to copy
+     * @param prefix filename prefix for the cached temporary file
+     * @return absolute path to the copied cache file, or {@code null} if copying failed
+     */
     public static String copyUriToSessionCache(Context context, Uri sourceUri, String prefix) {
         if (sourceUri == null) return null;
         File dest;
@@ -136,6 +190,14 @@ public final class ImageLoadUtils {
         }
     }
 
+    /**
+     * Decodes a local image file downsampled to at most 1280 px per side,
+     * applies EXIF rotation if needed, and assigns the resulting bitmap to {@code target}.
+     *
+     * @param target destination {@link ImageView}
+     * @param filePath absolute path to the image file
+     * @return {@code true} if the image was decoded and displayed; {@code false} otherwise
+     */
     public static boolean loadPhotoIntoImageView(ImageView target, String filePath) {
         if (target == null || filePath == null || filePath.trim().isEmpty()) {
             return false;
@@ -189,6 +251,11 @@ public final class ImageLoadUtils {
         }
     }
 
+    /**
+     * Deletes {@code file} if non-null and existing, ignoring the return value.
+     *
+     * @param file file to remove, or {@code null}
+     */
     public static void deleteQuietly(File file) {
         if (file != null && file.exists()) {
             //noinspection ResultOfMethodCallIgnored
@@ -196,6 +263,11 @@ public final class ImageLoadUtils {
         }
     }
 
+    /**
+     * Deletes all cached temporary capture files inside the session captures directory.
+     *
+     * @param context Android context providing the cache directory
+     */
     public static void clearSessionPhotoCache(Context context) {
         File dir = new File(context.getCacheDir(), CAPTURES_DIR);
         File[] files = dir.listFiles();

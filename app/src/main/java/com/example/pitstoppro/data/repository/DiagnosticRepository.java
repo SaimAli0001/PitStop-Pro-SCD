@@ -17,10 +17,21 @@ public class DiagnosticRepository {
     private final DiagnosticSessionDao sessionDao;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
+    /**
+     * Creates a diagnostic repository backed by the given Room database.
+     *
+     * @param db Room database providing {@link DiagnosticSessionDao}
+     */
     public DiagnosticRepository(PitStopDatabase db) {
         this.sessionDao = db.diagnosticSessionDao();
     }
 
+    /**
+     * Synchronously loads all diagnostic sessions persisted for the specified vehicle.
+     *
+     * @param vehicleId target vehicle ID
+     * @return mapped list of {@link DiagnosticSession} domain objects
+     */
     public List<DiagnosticSession> getSessionsForVehicleSync(long vehicleId) {
         List<DiagnosticSession> list = new ArrayList<>();
         for (DiagnosticSessionEntity e : sessionDao.getSessionsForVehicleSync(vehicleId)) {
@@ -29,6 +40,21 @@ public class DiagnosticRepository {
         return list;
     }
 
+    /**
+     * Synchronously inserts a new diagnostic session timestamped with the current wall clock.
+     *
+     * @param vehicleId vehicle associated with the diagnostic query
+     * @param question user's symptom or diagnostic question
+     * @param contextSnapshot serialized vehicle context sent with the request
+     * @param response assistant narrative response text
+     * @param urgencyLabel urgency classification label
+     * @param possibleCauses list of suspected causes
+     * @param basicInspection basic inspection steps suggested to the user
+     * @param safetyWarning safety warning text, if any
+     * @param providerName AI provider or fallback handler name
+     * @param status persisted status label for the session
+     * @return saved {@link DiagnosticSession} populated with the generated session ID
+     */
     public DiagnosticSession saveSessionSync(long vehicleId, String question, String contextSnapshot,
                                              String response, String urgencyLabel,
                                              List<String> possibleCauses, String basicInspection,
@@ -49,6 +75,13 @@ public class DiagnosticRepository {
         return EntityMapper.toDomain(e);
     }
 
+    /**
+     * Loads diagnostic sessions for a vehicle on {@link PitStopDatabase#DB_EXECUTOR} and delivers
+     * them to {@code callback} on the main thread.
+     *
+     * @param vehicleId target vehicle ID
+     * @param callback main-thread callback receiving the session list, or {@code null}
+     */
     public void getSessionsAsync(long vehicleId, ResultCallback<List<DiagnosticSession>> callback) {
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
             List<DiagnosticSession> list = getSessionsForVehicleSync(vehicleId);
@@ -58,6 +91,13 @@ public class DiagnosticRepository {
         });
     }
 
+    /**
+     * Deletes all diagnostic sessions for a vehicle on {@link PitStopDatabase#DB_EXECUTOR} and
+     * posts {@code onDone} to the main thread once complete.
+     *
+     * @param vehicleId target vehicle ID
+     * @param onDone optional main-thread completion callback
+     */
     public void clearSessionsForVehicleAsync(long vehicleId, Runnable onDone) {
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
             sessionDao.deleteForVehicle(vehicleId);

@@ -9,6 +9,12 @@ public final class MainThreadHelper {
 
     private MainThreadHelper() {}
 
+    /**
+     * Executes {@code action} immediately if already on the main thread or when no main
+     * {@link Looper} exists (such as in pure-JVM tests); otherwise posts it to the main thread.
+     *
+     * @param action runnable to execute; ignored if {@code null}
+     */
     public static void post(Runnable action) {
         if (action == null) return;
         Looper mainLooper = Looper.getMainLooper();

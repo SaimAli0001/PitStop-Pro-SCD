@@ -28,6 +28,14 @@ public class AppDataRepository {
     private final FuelRepository fuelRepository;
     private final ExpenseRepository expenseRepository;
 
+    /**
+     * Creates a repository backed by default {@link VehicleRepository}, {@link FuelRepository},
+     * and {@link ExpenseRepository} instances constructed from {@code database}.
+     *
+     * @param context application or activity context; its application context is retained
+     * @param database Room database used for data wipes and child repositories
+     * @param settingsRepository preferences store cleared during full local data wipes
+     */
     public AppDataRepository(Context context,
                              PitStopDatabase database,
                              SettingsRepository settingsRepository) {
@@ -39,6 +47,16 @@ public class AppDataRepository {
                 new ExpenseRepository(database));
     }
 
+    /**
+     * Creates a repository with explicit collaborator repositories for dependency injection or testing.
+     *
+     * @param context application or activity context; its application context is retained
+     * @param database Room database used for full data wipes
+     * @param settingsRepository preferences store cleared during full local data wipes
+     * @param vehicleRepository repository used to resolve the active vehicle for URI exports
+     * @param fuelRepository repository supplying fuel history for CSV exports
+     * @param expenseRepository repository supplying expense records for CSV exports
+     */
     public AppDataRepository(Context context,
                              PitStopDatabase database,
                              SettingsRepository settingsRepository,
@@ -60,6 +78,14 @@ public class AppDataRepository {
         public final int mediaCount;
         public final String errorMessage;
 
+        /**
+         * Creates an immutable backup export outcome.
+         *
+         * @param success {@code true} if the backup archive was written successfully
+         * @param recordCount number of database records exported
+         * @param mediaCount number of media files bundled into the archive
+         * @param errorMessage failure reason, or {@code null} (normalized to empty string)
+         */
         public BackupExportOutcome(boolean success, int recordCount, int mediaCount, String errorMessage) {
             this.success = success;
             this.recordCount = recordCount;
@@ -75,6 +101,14 @@ public class AppDataRepository {
         public final boolean emptyDataset;
         public final String errorMessage;
 
+        /**
+         * Creates an immutable CSV export outcome.
+         *
+         * @param success {@code true} if the CSV stream was written successfully
+         * @param rowCount number of data rows exported
+         * @param emptyDataset {@code true} if export succeeded with zero data rows
+         * @param errorMessage failure reason, or {@code null} (normalized to empty string)
+         */
         public CsvExportOutcome(boolean success, int rowCount, boolean emptyDataset, String errorMessage) {
             this.success = success;
             this.rowCount = rowCount;
@@ -126,6 +160,14 @@ public class AppDataRepository {
         public final int restoredMediaCount;
         public final String errorMessage;
 
+        /**
+         * Creates an immutable backup restore outcome.
+         *
+         * @param success {@code true} if the restore completed cleanly
+         * @param restoredRecordCount number of database records restored
+         * @param restoredMediaCount number of media files restored
+         * @param errorMessage failure reason, or {@code null} (normalized to empty string)
+         */
         public BackupRestoreOutcome(boolean success, int restoredRecordCount, int restoredMediaCount, String errorMessage) {
             this.success = success;
             this.restoredRecordCount = restoredRecordCount;
@@ -134,6 +176,10 @@ public class AppDataRepository {
         }
     }
 
+    /**
+     * Synchronously wipes all Room user data, clears {@link SettingsRepository}, and removes all
+     * permanent media files while holding an {@link AppLifecycleQuiesceCoordinator} quiesce token.
+     */
     public void clearAllLocalDataSync() {
         PitStopLogger.info("PitStopData", "Clearing all local user data");
         try (AppLifecycleQuiesceCoordinator.QuiesceToken ignored =
@@ -185,6 +231,14 @@ public class AppDataRepository {
         }
     }
 
+    /**
+     * Exports one vehicle's fuel history to RFC-4180 CSV text on {@link PitStopDatabase#DB_EXECUTOR},
+     * posting the result (or an empty string on error) to {@code callback} on the main thread if
+     * the captured lifecycle generation remains active.
+     *
+     * @param vehicleId target vehicle ID
+     * @param callback main-thread callback receiving the CSV text, or {@code null}
+     */
     public void exportVehicleFuelCsvAsync(long vehicleId, ResultCallback<String> callback) {
         final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
@@ -202,6 +256,14 @@ public class AppDataRepository {
         });
     }
 
+    /**
+     * Exports one vehicle's expense ledger to RFC-4180 CSV text on {@link PitStopDatabase#DB_EXECUTOR},
+     * posting the result (or an empty string on error) to {@code callback} on the main thread if
+     * the captured lifecycle generation remains active.
+     *
+     * @param vehicleId target vehicle ID
+     * @param callback main-thread callback receiving the CSV text, or {@code null}
+     */
     public void exportVehicleExpensesCsvAsync(long vehicleId, ResultCallback<String> callback) {
         final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
@@ -219,10 +281,26 @@ public class AppDataRepository {
         });
     }
 
+    /**
+     * Streams the active vehicle's fuel history as RFC-4180 CSV to {@code destinationUri} on
+     * {@link PitStopDatabase#DB_EXECUTOR}, delivering the outcome on the main thread if the
+     * captured lifecycle generation remains active.
+     *
+     * @param destinationUri SAF destination URI opened via {@link android.content.ContentResolver}
+     * @param callback main-thread callback receiving the export outcome, or {@code null}
+     */
     public void exportActiveVehicleFuelCsvToUriAsync(Uri destinationUri, ResultCallback<CsvExportOutcome> callback) {
         exportActiveVehicleCsvToUriAsync(destinationUri, true, callback);
     }
 
+    /**
+     * Streams the active vehicle's expense ledger as RFC-4180 CSV to {@code destinationUri} on
+     * {@link PitStopDatabase#DB_EXECUTOR}, delivering the outcome on the main thread if the
+     * captured lifecycle generation remains active.
+     *
+     * @param destinationUri SAF destination URI opened via {@link android.content.ContentResolver}
+     * @param callback main-thread callback receiving the export outcome, or {@code null}
+     */
     public void exportActiveVehicleExpensesCsvToUriAsync(Uri destinationUri, ResultCallback<CsvExportOutcome> callback) {
         exportActiveVehicleCsvToUriAsync(destinationUri, false, callback);
     }
@@ -282,6 +360,12 @@ public class AppDataRepository {
         return (msg != null && !msg.trim().isEmpty()) ? msg : fallback;
     }
 
+    /**
+     * Runs {@link #clearAllLocalDataSync()} on {@link PitStopDatabase#DB_EXECUTOR} and posts
+     * {@code onDone} to the main thread upon completion.
+     *
+     * @param onDone optional main-thread completion callback
+     */
     public void clearAllLocalDataAsync(Runnable onDone) {
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
             clearAllLocalDataSync();
@@ -289,10 +373,22 @@ public class AppDataRepository {
         });
     }
 
+    /**
+     * Returns whether a backup restore operation is currently in progress.
+     *
+     * @return {@code true} if {@link BackupImportManager} reports an active restore
+     */
     public boolean isBackupRestoreInProgress() {
         return BackupImportManager.isRestoreInProgress();
     }
 
+    /**
+     * Exports all local application data and permanent media to a ZIP archive at
+     * {@code destinationUri} asynchronously via {@link BackupExportManager}.
+     *
+     * @param destinationUri target ZIP destination URI
+     * @param callback callback receiving the normalized {@link BackupExportOutcome}, or {@code null}
+     */
     public void exportAllDataBackupAsync(Uri destinationUri, ResultCallback<BackupExportOutcome> callback) {
         BackupExportManager.exportAllDataToZip(appContext, destinationUri, res -> {
             if (callback == null) return;
@@ -304,6 +400,14 @@ public class AppDataRepository {
         });
     }
 
+    /**
+     * Exports a single vehicle's data and associated media to a ZIP archive at
+     * {@code destinationUri} asynchronously via {@link BackupExportManager}.
+     *
+     * @param vehicleId target vehicle ID
+     * @param destinationUri target ZIP destination URI
+     * @param callback callback receiving the normalized {@link BackupExportOutcome}, or {@code null}
+     */
     public void exportVehicleBackupAsync(long vehicleId, Uri destinationUri, ResultCallback<BackupExportOutcome> callback) {
         BackupExportManager.exportVehicleToZip(appContext, vehicleId, destinationUri, res -> {
             if (callback == null) return;
@@ -315,6 +419,12 @@ public class AppDataRepository {
         });
     }
 
+    /**
+     * Inspects, validates, and stages a backup ZIP archive from {@code sourceUri} asynchronously.
+     *
+     * @param sourceUri source backup ZIP URI; {@code null} immediately reports an invalid handle
+     * @param callback callback receiving the resulting {@link StagedBackupHandle}, or {@code null}
+     */
     public void inspectAndStageBackupAsync(Uri sourceUri, ResultCallback<StagedBackupHandle> callback) {
         if (sourceUri == null) {
             if (callback != null) {
@@ -344,6 +454,13 @@ public class AppDataRepository {
         });
     }
 
+    /**
+     * Restores local data and media from a previously validated {@link StagedBackupHandle}
+     * asynchronously via {@link BackupImportManager}.
+     *
+     * @param handle staged backup handle returned by {@link #inspectAndStageBackupAsync(Uri, ResultCallback)}
+     * @param callback callback receiving the {@link BackupRestoreOutcome}, or {@code null}
+     */
     public void restoreStagedBackupAsync(StagedBackupHandle handle, ResultCallback<BackupRestoreOutcome> callback) {
         if (handle == null || handle.staged == null) {
             if (callback != null) {
@@ -361,6 +478,11 @@ public class AppDataRepository {
         });
     }
 
+    /**
+     * Deletes temporary staged archive files associated with {@code handle}; no-op if null.
+     *
+     * @param handle staged backup handle to clean up, or {@code null}
+     */
     public void cleanupStagedBackup(StagedBackupHandle handle) {
         if (handle != null && handle.staged != null) {
             BackupImportManager.cleanupStagedBackup(handle.staged);

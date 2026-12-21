@@ -17,6 +17,7 @@ public final class AiApiClient {
 
     private AiApiClient() {}
 
+    /** Returns the lazily initialized singleton {@link AiApiService} backed by {@code BuildConfig} settings. */
     public static AiApiService getService() {
         if (service == null) {
             synchronized (AiApiClient.class) {
@@ -30,6 +31,7 @@ public final class AiApiClient {
         return service;
     }
 
+    /** Replaces the cached singleton {@link AiApiService} instance for tests. */
     @VisibleForTesting
     public static void setServiceForTesting(AiApiService testService) {
         synchronized (AiApiClient.class) {
@@ -37,14 +39,34 @@ public final class AiApiClient {
         }
     }
 
+    /**
+     * Creates a Retrofit {@link AiApiService} targeting {@code baseUrl} without bearer authentication.
+     *
+     * @param baseUrl backend base URL
+     * @return configured {@link AiApiService}
+     */
     public static AiApiService createService(String baseUrl) {
         return createService(baseUrl, "");
     }
 
+    /**
+     * Creates a Retrofit {@link AiApiService} targeting {@code baseUrl} with an optional bearer token.
+     *
+     * @param baseUrl backend base URL
+     * @param accessToken optional bearer token added as an {@code Authorization} header when non-blank
+     * @return configured {@link AiApiService}
+     */
     public static AiApiService createService(String baseUrl, String accessToken) {
         return createService(baseUrl, createHttpClient(accessToken));
     }
 
+    /**
+     * Builds an {@link OkHttpClient} with 15 s connect and 30 s read/write timeouts and an optional
+     * bearer-token authorization interceptor.
+     *
+     * @param accessToken optional bearer token; ignored when {@code null} or blank
+     * @return configured {@link OkHttpClient}
+     */
     @VisibleForTesting
     public static OkHttpClient createHttpClient(String accessToken) {
         final String trimmedToken = accessToken == null ? "" : accessToken.trim();
@@ -65,6 +87,14 @@ public final class AiApiClient {
         return builder.build();
     }
 
+    /**
+     * Builds a Retrofit {@link AiApiService} using the supplied {@code client}, normalizing blank
+     * URLs to {@code http://10.0.2.2:8000/} and ensuring a trailing slash.
+     *
+     * @param baseUrl backend base URL
+     * @param client preconfigured {@link OkHttpClient}
+     * @return configured {@link AiApiService}
+     */
     @VisibleForTesting
     public static AiApiService createService(String baseUrl, OkHttpClient client) {
         String normalized = (baseUrl == null || baseUrl.trim().isEmpty())

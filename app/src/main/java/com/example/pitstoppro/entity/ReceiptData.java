@@ -12,6 +12,19 @@ public class ReceiptData {
     private String dateText;
     private float confidence;
 
+    /**
+     * Creates an OCR receipt candidate awaiting user review.
+     *
+     * @param receiptId receipt identifier
+     * @param imageUri local URI or path of the scanned receipt image
+     * @param extractedText full raw OCR text
+     * @param merchantText extracted merchant/station candidate text
+     * @param amountText extracted total amount candidate text
+     * @param pricePerLitreText extracted unit price candidate text
+     * @param litresText extracted fuel volume candidate text
+     * @param dateText extracted date candidate text
+     * @param confidence overall OCR confidence score
+     */
     public ReceiptData(long receiptId, String imageUri, String extractedText,
                        String merchantText, String amountText, String pricePerLitreText,
                        String litresText, String dateText, float confidence) {
@@ -37,14 +50,23 @@ public class ReceiptData {
         return new ExpenseDraft(merchantText, amountText, pricePerLitreText, litresText, dateText);
     }
 
+    /** Returns the receipt identifier. */
     public long getReceiptId() { return receiptId; }
+    /** Returns the receipt image URI or path. */
     public String getImageUri() { return imageUri; }
+    /** Returns the full raw OCR text. */
     public String getExtractedText() { return extractedText; }
+    /** Returns the extracted merchant name candidate. */
     public String getMerchantText() { return merchantText; }
+    /** Returns the extracted total amount candidate. */
     public String getAmountText() { return amountText; }
+    /** Returns the extracted price-per-litre candidate. */
     public String getPricePerLitreText() { return pricePerLitreText; }
+    /** Returns the extracted litres candidate. */
     public String getLitresText() { return litresText; }
+    /** Returns the extracted date text candidate. */
     public String getDateText() { return dateText; }
+    /** Returns the OCR confidence score. */
     public float getConfidence() { return confidence; }
 
     /** Supporting draft structure produced after user reviews extracted receipt fields. */
@@ -55,6 +77,15 @@ public class ReceiptData {
         public final String litres;
         public final String date;
 
+        /**
+         * Creates an expense draft populated from reviewed OCR candidate fields.
+         *
+         * @param merchant merchant or station name text
+         * @param amount total amount text
+         * @param pricePerLitre unit price text
+         * @param litres fuel volume text
+         * @param date date text
+         */
         public ExpenseDraft(String merchant, String amount, String pricePerLitre,
                             String litres, String date) {
             this.merchant = merchant;

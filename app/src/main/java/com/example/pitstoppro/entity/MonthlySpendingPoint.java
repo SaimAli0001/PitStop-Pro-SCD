@@ -8,6 +8,12 @@ public class MonthlySpendingPoint {
     public final String monthKey;
     public final double totalAmount;
 
+    /**
+     * Creates a monthly spending data point.
+     *
+     * @param monthKey month identifier key (for example {@code "YYYY-MM"})
+     * @param totalAmount aggregated expense total for that month in PKR
+     */
     public MonthlySpendingPoint(String monthKey, double totalAmount) {
         this.monthKey = monthKey;
         this.totalAmount = totalAmount;
