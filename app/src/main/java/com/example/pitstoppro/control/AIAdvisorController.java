@@ -36,6 +36,13 @@ public class AIAdvisorController {
         public final boolean configured;
         public final String provider;
 
+        /**
+         * Creates a health probe snapshot for the AI backend.
+         *
+         * @param reachable  whether the backend responded successfully
+         * @param configured whether the backend reports a configured LLM provider
+         * @param provider   provider identifier reported by the backend, or empty string if unavailable
+         */
         public HealthStatus(boolean reachable, boolean configured, String provider) {
             this.reachable = reachable;
             this.configured = configured;
@@ -49,6 +56,13 @@ public class AIAdvisorController {
         public final String status;
         public final String errorDetail;
 
+        /**
+         * Creates the result of a single diagnostic question turn.
+         *
+         * @param session     persisted diagnostic session, or {@code null} when rejected before persistence
+         * @param status      outcome code such as {@code COMPLETED}, {@code INVALID}, {@code NO_VEHICLE}, {@code OFFLINE}, or {@code PROVIDER_UNAVAILABLE}
+         * @param errorDetail optional user-facing error message, or {@code null} on success
+         */
         public DiagnoseTurnResult(DiagnosticSession session, String status, String errorDetail) {
             this.session = session;
             this.status = status;
@@ -56,14 +70,29 @@ public class AIAdvisorController {
         }
     }
 
+    /**
+     * Reports whether the AI advisor service integration is enabled for requests.
+     *
+     * @return always {@code true}
+     */
     public boolean isServiceConnected() {
         return true;
     }
 
+    /**
+     * Returns the default prompt hint shown in the AI Care Assistant view.
+     *
+     * @return user-facing guidance text describing supported diagnostic topics
+     */
     public String getNotConnectedMessage() {
         return "Ask about warning lights, unusual noises, vibration, maintenance timing, or fuel economy.";
     }
 
+    /**
+     * Probes the AI backend {@code /health} endpoint on a background thread and posts the result to the main thread.
+     *
+     * @param callback receives the resulting {@link HealthStatus}, or may be {@code null}
+     */
     public void checkHealthAsync(ResultCallback<HealthStatus> callback) {
         NETWORK_EXECUTOR.execute(() -> {
             HealthStatus status;
@@ -85,6 +114,11 @@ public class AIAdvisorController {
         });
     }
 
+    /**
+     * Loads the active vehicle and its persisted diagnostic sessions asynchronously.
+     *
+     * @param callback receives the loaded {@link AssistantBundle}, or an empty bundle if local storage is uninitialized
+     */
     public void getAssistantContextAsync(ResultCallback<AssistantBundle> callback) {
         if (!RepositoryProvider.isInitialized()) {
             if (callback != null) callback.onResult(new AssistantBundle(null, Collections.emptyList()));
@@ -99,6 +133,14 @@ public class AIAdvisorController {
         });
     }
 
+    /**
+     * Sends a diagnostic question (trimmed and truncated to 1000 characters) with the active vehicle's context
+     * to the AI backend, persists the response or offline fallback session, and posts the turn result on the main thread.
+     * Skips execution and persistence if the app lifecycle generation becomes inactive.
+     *
+     * @param rawQuestion user-entered question text
+     * @param callback    receives the {@link DiagnoseTurnResult}, or may be {@code null}
+     */
     public void sendDiagnosticQuestionAsync(String rawQuestion, ResultCallback<DiagnoseTurnResult> callback) {
         String question = rawQuestion == null ? "" : rawQuestion.trim();
         if (question.isEmpty()) {
@@ -207,6 +249,12 @@ public class AIAdvisorController {
         public final Vehicle activeVehicle;
         public final List<DiagnosticSession> sessions;
 
+        /**
+         * Creates an assistant screen context bundle.
+         *
+         * @param activeVehicle currently selected vehicle, or {@code null} if none exists
+         * @param sessions      persisted diagnostic sessions for the active vehicle
+         */
         public AssistantBundle(Vehicle activeVehicle, List<DiagnosticSession> sessions) {
             this.activeVehicle = activeVehicle;
             this.sessions = sessions;

@@ -105,10 +105,16 @@ public class MaintenanceActivity extends AppCompatActivity {
         bindData();
     }
 
+    /**
+     * Returns the controller handling maintenance schedules, interval updates, and service logging.
+     *
+     * @return the {@link MaintenanceController} instance
+     */
     public MaintenanceController getMaintenanceController() {
         return controller;
     }
 
+    /** Refreshes the detail view when in detail mode, or rebinds the hosted {@link MaintenanceTabFragment}. */
     public void showMaintenanceList() {
         if (isFinishing() || isDestroyed()) return;
         if (detailMode) {
@@ -121,6 +127,18 @@ public class MaintenanceActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Records a completed service for {@code targetItemId}, refreshes the UI, and invokes
+     * {@code onDone} upon completion.
+     *
+     * @param targetItemId ID of the maintenance item being serviced
+     * @param odometerKm   odometer reading at service time in kilometres
+     * @param workshop     workshop name text
+     * @param costPkr      service cost in PKR
+     * @param notes        optional service notes
+     * @param dateLabel    display date label for the service record
+     * @param onDone       optional callback invoked after saving completes
+     */
     public void submitService(long targetItemId, double odometerKm, String workshop,
                               double costPkr, String notes, String dateLabel, Runnable onDone) {
         controller.logCompletedServiceAsync(targetItemId, odometerKm, workshop, costPkr, notes, dateLabel, () -> {
@@ -129,6 +147,11 @@ public class MaintenanceActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Launches {@link MaintenanceActivity} in detail mode for the given maintenance item.
+     *
+     * @param targetItemId ID of the maintenance item to display
+     */
     public void openMaintenanceDetail(long targetItemId) {
         Intent intent = new Intent(this, MaintenanceActivity.class);
         intent.putExtra(Constants.EXTRA_MAINTENANCE_ITEM_ID, targetItemId);

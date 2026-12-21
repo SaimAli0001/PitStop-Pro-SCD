@@ -18,6 +18,16 @@ import java.util.stream.Collectors;
 public final class VehicleContextBuilder {
     private VehicleContextBuilder() {}
 
+    /**
+     * Builds a sanitized {@link AiDiagnoseRequestDto.VehicleContextDto} from vehicle specs, fuel economy,
+     * maintenance statuses, and up to three recent fuel records without PII, plates, or GPS coordinates.
+     *
+     * @param vehicle           active vehicle, or {@code null} to populate generic defaults
+     * @param fuelSummary       computed fuel economy summary, or {@code null}
+     * @param maintenanceItems  configured maintenance items (up to 6 summarized)
+     * @param recentFuelRecords recent fuel fill-ups (up to 3 summarized)
+     * @return sanitized context DTO for the AI backend
+     */
     public static AiDiagnoseRequestDto.VehicleContextDto build(Vehicle vehicle,
                                                                FuelEconomySummary fuelSummary,
                                                                List<MaintenanceItem> maintenanceItems,
@@ -51,6 +61,12 @@ public final class VehicleContextBuilder {
         return dto;
     }
 
+    /**
+     * Formats a concise single-line summary string of the sanitized vehicle context for session persistence.
+     *
+     * @param ctx vehicle context DTO, or {@code null}
+     * @return formatted snapshot string, or empty string if {@code ctx} is {@code null}
+     */
     public static String toCompactSnapshotString(AiDiagnoseRequestDto.VehicleContextDto ctx) {
         if (ctx == null) return "";
         return String.format(Locale.US, "%d %s %s (%s, %.0f km)",

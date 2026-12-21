@@ -37,6 +37,12 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
         public final int statusCode;
         public final String body;
 
+        /**
+         * Creates an HTTP result snapshot.
+         *
+         * @param statusCode HTTP response status code
+         * @param body response body text ({@code null} normalized to empty string)
+         */
         public HttpResult(int statusCode, String body) {
             this.statusCode = statusCode;
             this.body = body != null ? body : "";
@@ -45,6 +51,14 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
 
     /** Strategy interface for issuing HTTP POST requests to the Overpass API (swappable in tests). */
     public interface HttpExecutor {
+        /**
+         * Executes an HTTP POST request carrying an Overpass QL query body.
+         *
+         * @param endpointUrl target Overpass endpoint URL
+         * @param queryBody plain-text Overpass QL query body
+         * @return HTTP status code and response body
+         * @throws IOException if the network request fails or times out
+         */
         HttpResult post(String endpointUrl, String queryBody) throws IOException;
     }
 
@@ -60,11 +74,24 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
     private volatile String lastLookupStatus = "OpenStreetMap Overpass ready (awaiting location refresh)";
     private volatile String activeSourceLabel = "Offline Cache (OpenStreetMap)";
 
+    /**
+     * Creates a provider using OkHttp and a single-thread executor, then hydrates any cached
+     * OpenStreetMap stations from Room.
+     *
+     * @param context Android context used to initialize application scope and hydrate cache
+     */
     public OverpassStationLookupProvider(Context context) {
         this(context, createDefaultHttpExecutor(), Executors.newSingleThreadExecutor());
         hydrateOsmCacheFromRoom();
     }
 
+    /**
+     * Creates a provider with injectable HTTP and executor collaborators (used for testing).
+     *
+     * @param context optional Android context for Room persistence
+     * @param httpExecutor strategy executing Overpass POST requests
+     * @param networkExecutor executor running asynchronous network refreshes
+     */
     public OverpassStationLookupProvider(@Nullable Context context,
                                          HttpExecutor httpExecutor,
                                          Executor networkExecutor) {
@@ -94,6 +121,9 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
         };
     }
 
+    /**
+     * Clears the in-memory cached OpenStreetMap stations and resets lookup status flags.
+     */
     public void clearInMemoryCache() {
         cachedOsmStations.clear();
         liveApiSucceeded = false;
@@ -120,6 +150,11 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
         });
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @return live Overpass, cached OSM, or offline fallback label depending on current state
+     */
     @Override
     public String getProviderName() {
         if (liveApiSucceeded) {
@@ -128,25 +163,50 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
         return !cachedOsmStations.isEmpty() ? activeSourceLabel : "Offline Fallback (Local Dataset)";
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @return always {@code true} because the public Overpass API requires no API key
+     */
     @Override
     public boolean isLiveApiConfigured() {
         return true;
     }
 
+    /**
+     * Returns whether the most recent Overpass API refresh succeeded.
+     *
+     * @return {@code true} if live Overpass data was successfully parsed in the last refresh
+     */
     public boolean hasLiveRefreshSucceeded() {
         return liveApiSucceeded;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String getLastLookupStatus() {
         return lastLookupStatus;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public int getCachedStationCount() {
         return cachedOsmStations.size();
     }
 
+    /**
+     * Searches the cached OpenStreetMap stations first, falling back to
+     * {@link LocalStationDatasetProvider} when no live Overpass refresh has succeeded.
+     *
+     * @param latitude query latitude in degrees
+     * @param longitude query longitude in degrees
+     * @param radiusMeters maximum search radius in meters
+     * @return nearest station within {@code radiusMeters}, or {@code null} if none found
+     */
     @Nullable
     @Override
     public StationInfo findNearestStation(double latitude, double longitude, double radiusMeters) {
@@ -183,6 +243,15 @@ public class OverpassStationLookupProvider implements StationLookupProvider {
         return best;
     }
 
+    /**
+     * Issues an asynchronous Overpass QL query when allowed by lifecycle quiesce, cache policy,
+     * and in-flight guards, merging parsed stations into memory and persisting them to Room.
+     *
+     * @param latitude center latitude in degrees
+     * @param longitude center longitude in degrees
+     * @param radiusMeters search radius in meters (defaults to {@link OverpassStationParser#DEFAULT_RADIUS_METERS} if non-positive)
+     * @param nowMillis current epoch timestamp in milliseconds for cache throttling and diagnostics
+     */
     @Override
     public void refreshNearbyStationsAsync(double latitude, double longitude,
                                            double radiusMeters, long nowMillis) {

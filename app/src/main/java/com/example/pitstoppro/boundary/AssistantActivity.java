@@ -31,10 +31,22 @@ public class AssistantActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Returns the controller mediating AI diagnostic queries for this activity.
+     *
+     * @return the {@link AIAdvisorController} instance
+     */
     public AIAdvisorController getAiAdvisorController() {
         return aiController;
     }
 
+    /**
+     * Submits a diagnostic question through {@link AIAdvisorController}, refreshes the hosted
+     * advice view, and invokes {@code onDone} when complete.
+     *
+     * @param question the user's vehicle symptom or question
+     * @param onDone   optional callback executed after advice is refreshed
+     */
     public void sendQuestion(String question, Runnable onDone) {
         aiController.sendDiagnosticQuestionAsync(question, result -> {
             displayAdvice();
@@ -42,6 +54,7 @@ public class AssistantActivity extends AppCompatActivity {
         });
     }
 
+    /** Rebinds the hosted {@link AssistantFragment} to display the latest saved advice if active. */
     public void displayAdvice() {
         if (isFinishing() || isDestroyed()) return;
         Fragment f = getSupportFragmentManager().findFragmentByTag(TAG_FRAGMENT);

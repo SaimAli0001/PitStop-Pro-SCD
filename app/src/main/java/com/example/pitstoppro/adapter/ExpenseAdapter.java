@@ -19,10 +19,22 @@ public class ExpenseAdapter extends RecyclerView.Adapter<ExpenseAdapter.ViewHold
 
     private final List<Expense> expenses;
 
+    /**
+     * Creates an adapter for displaying expense history rows.
+     *
+     * @param expenses the list of expenses to bind
+     */
     public ExpenseAdapter(List<Expense> expenses) {
         this.expenses = expenses;
     }
 
+    /**
+     * Inflates a new {@link ViewHolder} for an expense record row.
+     *
+     * @param parent   the parent ViewGroup into which the new view will be added
+     * @param viewType the view type of the new view
+     * @return a new {@link ViewHolder} holding the inflated layout
+     */
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -31,6 +43,12 @@ public class ExpenseAdapter extends RecyclerView.Adapter<ExpenseAdapter.ViewHold
         return new ViewHolder(view);
     }
 
+    /**
+     * Binds the expense description, subtitle label, and formatted PKR amount to {@code holder}.
+     *
+     * @param holder   the view holder to update
+     * @param position the index of the expense in the backing list
+     */
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Expense e = expenses.get(position);
@@ -39,6 +57,11 @@ public class ExpenseAdapter extends RecyclerView.Adapter<ExpenseAdapter.ViewHold
         holder.tvAmount.setText(FormatUtils.formatPkr(e.getAmountPKR()));
     }
 
+    /**
+     * Returns the total number of expense rows.
+     *
+     * @return the size of the expenses list
+     */
     @Override
     public int getItemCount() {
         return expenses.size();

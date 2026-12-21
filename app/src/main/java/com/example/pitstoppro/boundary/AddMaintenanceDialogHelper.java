@@ -17,6 +17,14 @@ import java.util.Locale;
 public final class AddMaintenanceDialogHelper {
     private AddMaintenanceDialogHelper() {}
 
+    /**
+     * Displays a modal dialog for creating a new maintenance schedule item with preset chips and
+     * odometer/calendar interval validation.
+     *
+     * @param context the hosting context used to inflate and display the dialog
+     * @param vehicle the vehicle to attach the maintenance schedule to (no-op if {@code null})
+     * @param onSaved optional callback invoked after the schedule item is persisted
+     */
     public static void show(Context context, Vehicle vehicle, Runnable onSaved) {
         if (context == null || vehicle == null) return;
         View view = LayoutInflater.from(context).inflate(R.layout.dialog_add_maintenance, null);

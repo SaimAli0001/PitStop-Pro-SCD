@@ -19,6 +19,15 @@ public final class LocationSampleFilter {
         public final double speedKmh;
         public final long timestampMs;
 
+        /**
+         * Creates a GPS sample for filtering.
+         *
+         * @param latitude       latitude in decimal degrees
+         * @param longitude      longitude in decimal degrees
+         * @param accuracyMeters horizontal accuracy radius in meters
+         * @param speedKmh       reported speed in km/h
+         * @param timestampMs    sample timestamp in epoch milliseconds
+         */
         public Sample(double latitude, double longitude, float accuracyMeters,
                       double speedKmh, long timestampMs) {
             this.latitude = latitude;
@@ -41,10 +50,22 @@ public final class LocationSampleFilter {
             this.rejectionReason = rejectionReason;
         }
 
+        /**
+         * Creates an accepted filter result carrying the delta distance from the previous sample.
+         *
+         * @param deltaKm incremental distance in kilometers
+         * @return accepted {@link FilterResult}
+         */
         public static FilterResult accept(double deltaKm) {
             return new FilterResult(true, deltaKm, null);
         }
 
+        /**
+         * Creates a rejected filter result carrying a machine-readable reason code.
+         *
+         * @param reason rejection reason code
+         * @return rejected {@link FilterResult}
+         */
         public static FilterResult reject(String reason) {
             return new FilterResult(false, 0.0, reason);
         }
@@ -52,6 +73,15 @@ public final class LocationSampleFilter {
 
     private LocationSampleFilter() {}
 
+    /**
+     * Evaluates a candidate GPS fix against coordinate validity, horizontal accuracy ({@link #MAX_ACCURACY_METERS}),
+     * minimum jitter threshold ({@link #MIN_JITTER_DISTANCE_METERS}), and implied teleportation speed
+     * ({@link #MAX_IMPLIED_SPEED_KMH}).
+     *
+     * @param previousAccepted prior accepted sample, or {@code null} for the first point
+     * @param candidate        candidate GPS sample to evaluate
+     * @return acceptance result with incremental distance, or rejection reason
+     */
     public static FilterResult evaluate(Sample previousAccepted, Sample candidate) {
         if (candidate == null) {
             return FilterResult.reject("null_sample");
@@ -87,6 +117,15 @@ public final class LocationSampleFilter {
         return FilterResult.accept(deltaKm);
     }
 
+    /**
+     * Computes great-circle distance in kilometers between two latitude/longitude points using {@link GeoUtils}.
+     *
+     * @param lat1 first point latitude in decimal degrees
+     * @param lng1 first point longitude in decimal degrees
+     * @param lat2 second point latitude in decimal degrees
+     * @param lng2 second point longitude in decimal degrees
+     * @return distance in kilometers
+     */
     public static double haversineKm(double lat1, double lng1, double lat2, double lng2) {
         return GeoUtils.haversineKm(lat1, lng1, lat2, lng2);
     }

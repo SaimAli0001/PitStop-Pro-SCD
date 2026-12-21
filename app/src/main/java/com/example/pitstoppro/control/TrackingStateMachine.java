@@ -5,6 +5,7 @@ package com.example.pitstoppro.control;
  * monitoring, GPS power profiles, station watch protection, and OS process-recreation recovery.
  */
 public class TrackingStateMachine {
+    /** Lifecycle states of the automatic trip and station monitoring controller. */
     public enum MonitoringState {
         DISABLED,
         IDLE_MONITORING,
@@ -15,6 +16,7 @@ public class TrackingStateMachine {
         STATION_WATCH
     }
 
+    /** Location request power profiles derived from the active {@link MonitoringState}. */
     public enum GpsPowerProfile {
         NONE,
         LOW_POWER_IDLE,
@@ -25,26 +27,36 @@ public class TrackingStateMachine {
     private MonitoringState state = MonitoringState.DISABLED;
     private MonitoringState preStationState = MonitoringState.VEHICLE_STATIONARY;
 
+    /** @return current {@link MonitoringState} */
     public synchronized MonitoringState getState() {
         return state;
     }
 
+    /** @return {@code true} when monitoring is not {@link MonitoringState#DISABLED} */
     public synchronized boolean isMonitoringEnabled() {
         return state != MonitoringState.DISABLED;
     }
 
+    /** @return {@code true} when the foreground tracking service should remain active */
     public synchronized boolean shouldServiceRemainAlive() {
         return state != MonitoringState.DISABLED;
     }
 
+    /** @return {@code true} when currently in {@link MonitoringState#STATION_WATCH} */
     public synchronized boolean isStationWatchActive() {
         return state == MonitoringState.STATION_WATCH;
     }
 
+    /** @return {@code true} when currently in {@link MonitoringState#VEHICLE_STATIONARY} */
     public synchronized boolean shouldAllowIdleDowngrade() {
         return state == MonitoringState.VEHICLE_STATIONARY;
     }
 
+    /**
+     * Maps the current {@link MonitoringState} to its required {@link GpsPowerProfile}.
+     *
+     * @return active GPS power profile
+     */
     public synchronized GpsPowerProfile getPowerProfile() {
         switch (state) {
             case IDLE_MONITORING:
@@ -62,6 +74,11 @@ public class TrackingStateMachine {
         }
     }
 
+    /**
+     * Transitions from {@link MonitoringState#DISABLED} to {@link MonitoringState#IDLE_MONITORING}.
+     *
+     * @return resulting {@link MonitoringState}
+     */
     public synchronized MonitoringState enableMonitoring() {
         if (state == MonitoringState.DISABLED) {
             state = MonitoringState.IDLE_MONITORING;
@@ -69,12 +86,22 @@ public class TrackingStateMachine {
         return state;
     }
 
+    /**
+     * Forces the state machine to {@link MonitoringState#DISABLED} and resets the pre-station state.
+     *
+     * @return {@link MonitoringState#DISABLED}
+     */
     public synchronized MonitoringState disableMonitoring() {
         state = MonitoringState.DISABLED;
         preStationState = MonitoringState.VEHICLE_STATIONARY;
         return state;
     }
 
+    /**
+     * Transitions idle or stationary monitoring to {@link MonitoringState#VEHICLE_CANDIDATE}.
+     *
+     * @return resulting {@link MonitoringState}
+     */
     public synchronized MonitoringState onProbableVehicleMovement() {
         if (state == MonitoringState.IDLE_MONITORING
                 || state == MonitoringState.VEHICLE_STATIONARY) {
@@ -83,6 +110,11 @@ public class TrackingStateMachine {
         return state;
     }
 
+    /**
+     * Promotes {@link MonitoringState#VEHICLE_CANDIDATE} to {@link MonitoringState#PROVISIONAL_TRIP}.
+     *
+     * @return resulting {@link MonitoringState}
+     */
     public synchronized MonitoringState onCandidatePromotedToProvisional() {
         if (state == MonitoringState.VEHICLE_CANDIDATE) {
             state = MonitoringState.PROVISIONAL_TRIP;
@@ -90,6 +122,12 @@ public class TrackingStateMachine {
         return state;
     }
 
+    /**
+     * Transitions a candidate or provisional trip to {@link MonitoringState#CONFIRMED_TRIP},
+     * updating {@code preStationState} when inside {@link MonitoringState#STATION_WATCH}.
+     *
+     * @return resulting {@link MonitoringState}
+     */
     public synchronized MonitoringState onCandidateConfirmed() {
         if (state == MonitoringState.PROVISIONAL_TRIP || state == MonitoringState.VEHICLE_CANDIDATE) {
             state = MonitoringState.CONFIRMED_TRIP;
@@ -99,6 +137,12 @@ public class TrackingStateMachine {
         return state;
     }
 
+    /**
+     * Returns candidate or provisional monitoring to {@link MonitoringState#IDLE_MONITORING}
+     * (or updates {@code preStationState} during station watch) when rejected or suppressed.
+     *
+     * @return resulting {@link MonitoringState}
+     */
     public synchronized MonitoringState onCandidateRejectedOrSuppressed() {
         if (state == MonitoringState.DISABLED) {
             return state;
@@ -114,6 +158,11 @@ public class TrackingStateMachine {
         return state;
     }
 
+    /**
+     * Transitions active vehicle movement states to {@link MonitoringState#VEHICLE_STATIONARY}.
+     *
+     * @return resulting {@link MonitoringState}
+     */
     public synchronized MonitoringState onVehicleStopped() {
         if (state == MonitoringState.DISABLED) {
             return state;
@@ -126,6 +175,12 @@ public class TrackingStateMachine {
         return state;
     }
 
+    /**
+     * Enters {@link MonitoringState#STATION_WATCH} while preserving the previous state for restoration.
+     * Ignored when monitoring is disabled.
+     *
+     * @return resulting {@link MonitoringState}
+     */
     public synchronized MonitoringState onStationApproached() {
         if (state == MonitoringState.DISABLED) {
             return state;
@@ -137,6 +192,13 @@ public class TrackingStateMachine {
         return state;
     }
 
+    /**
+     * Exits {@link MonitoringState#STATION_WATCH}, resuming any saved candidate/confirmed trip state
+     * or transitioning to {@link MonitoringState#VEHICLE_CANDIDATE} or {@link MonitoringState#VEHICLE_STATIONARY}.
+     *
+     * @param vehicleMoving {@code true} if the vehicle is moving when station watch concludes
+     * @return resulting {@link MonitoringState}
+     */
     public synchronized MonitoringState onStationWatchResolved(boolean vehicleMoving) {
         if (state != MonitoringState.STATION_WATCH) {
             return state;
@@ -159,6 +221,12 @@ public class TrackingStateMachine {
         return state;
     }
 
+    /**
+     * Downgrades {@link MonitoringState#VEHICLE_STATIONARY} to {@link MonitoringState#IDLE_MONITORING}
+     * once the stationary idle cooldown expires.
+     *
+     * @return resulting {@link MonitoringState}
+     */
     public synchronized MonitoringState onStationaryIdleCooldownElapsed() {
         if (state == MonitoringState.VEHICLE_STATIONARY) {
             state = MonitoringState.IDLE_MONITORING;
@@ -199,6 +267,13 @@ public class TrackingStateMachine {
         return state;
     }
 
+    /**
+     * Parses a persisted monitoring state name, returning {@code fallback} when blank or unrecognized.
+     *
+     * @param raw      raw enum name string
+     * @param fallback default state returned on parse failure
+     * @return parsed {@link MonitoringState} or {@code fallback}
+     */
     public static MonitoringState parseOrDefault(String raw, MonitoringState fallback) {
         if (raw == null || raw.trim().isEmpty()) return fallback;
         try {

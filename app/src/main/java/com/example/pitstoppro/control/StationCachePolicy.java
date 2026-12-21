@@ -19,6 +19,16 @@ public class StationCachePolicy {
     private int consecutiveFailures = 0;
     private long backoffUntilMs = 0L;
 
+    /**
+     * Decides whether nearby station data should be re-queried based on coordinate validity,
+     * failure backoff, minimum query interval, cache TTL, and spatial displacement.
+     *
+     * @param latitude      current latitude in decimal degrees
+     * @param longitude     current longitude in decimal degrees
+     * @param nowMs         current timestamp in epoch milliseconds
+     * @param hasCachedData whether usable cached station records already exist
+     * @return {@code true} if a fresh query should be issued
+     */
     public synchronized boolean shouldRefresh(double latitude, double longitude,
                                             long nowMs, boolean hasCachedData) {
         if (!RouteMapGeometry.isValidCoordinate(latitude, longitude)) {
@@ -41,10 +51,22 @@ public class StationCachePolicy {
         return movedMeters >= REFRESH_DISTANCE_M;
     }
 
+    /**
+     * Records the timestamp of an outgoing station query attempt.
+     *
+     * @param nowMs attempt timestamp in epoch milliseconds
+     */
     public synchronized void markAttempt(long nowMs) {
         lastAttemptAtMs = nowMs;
     }
 
+    /**
+     * Records a successful station query, updating the spatial anchor and resetting failure backoff.
+     *
+     * @param latitude  queried latitude in decimal degrees
+     * @param longitude queried longitude in decimal degrees
+     * @param nowMs     completion timestamp in epoch milliseconds
+     */
     public synchronized void markSuccess(double latitude, double longitude, long nowMs) {
         hasSucceeded = true;
         lastQueryLat = latitude;
@@ -55,6 +77,11 @@ public class StationCachePolicy {
         backoffUntilMs = 0L;
     }
 
+    /**
+     * Records a failed station query and schedules exponential backoff capped at {@link #MAX_BACKOFF_MS}.
+     *
+     * @param nowMs failure timestamp in epoch milliseconds
+     */
     public synchronized void markFailure(long nowMs) {
         lastAttemptAtMs = nowMs;
         consecutiveFailures++;
@@ -68,6 +95,7 @@ public class StationCachePolicy {
         markSuccess(latitude, longitude, nowMs);
     }
 
+    /** Resets cached query anchor, timestamps, failure count, and backoff deadline. */
     public synchronized void reset() {
         hasSucceeded = false;
         lastQueryLat = 0.0;
@@ -78,14 +106,17 @@ public class StationCachePolicy {
         backoffUntilMs = 0L;
     }
 
+    /** @return epoch millisecond timestamp of the last successful query, or last attempt if none succeeded */
     public synchronized long getLastQueryAtMs() {
         return lastSuccessAtMs > 0 ? lastSuccessAtMs : lastAttemptAtMs;
     }
 
+    /** @return number of consecutive failed station queries since the last success or reset */
     public synchronized int getConsecutiveFailures() {
         return consecutiveFailures;
     }
 
+    /** @return epoch millisecond timestamp until which queries are backed off, or {@code 0} */
     public synchronized long getBackoffUntilMs() {
         return backoffUntilMs;
     }

@@ -22,6 +22,7 @@ public final class OverpassStationParser {
     public static final String OVERPASS_ENDPOINT = "https://overpass-api.de/api/interpreter";
     public static final int DEFAULT_RADIUS_METERS = 3000;
 
+    /** Immutable result of parsing an Overpass API JSON response payload. */
     public static final class ParseResult {
         public final boolean validJson;
         public final List<StationLookupProvider.StationInfo> stations;
@@ -35,10 +36,22 @@ public final class OverpassStationParser {
             this.errorMessage = errorMessage != null ? errorMessage : "";
         }
 
+        /**
+         * Creates a successful parse result containing deduplicated fuel stations.
+         *
+         * @param stations parsed {@link StationLookupProvider.StationInfo} entries
+         * @return successful {@link ParseResult}
+         */
         public static ParseResult ok(List<StationLookupProvider.StationInfo> stations) {
             return new ParseResult(true, stations, "");
         }
 
+        /**
+         * Creates a failed parse result carrying an error message.
+         *
+         * @param errorMessage reason parsing failed
+         * @return failed {@link ParseResult}
+         */
         public static ParseResult failure(String errorMessage) {
             return new ParseResult(false, Collections.emptyList(), errorMessage);
         }
@@ -46,6 +59,16 @@ public final class OverpassStationParser {
 
     private OverpassStationParser() {}
 
+    /**
+     * Builds an Overpass QL query for {@code amenity=fuel} nodes, ways, and relations around a coordinate.
+     * Non-positive radii default to {@link #DEFAULT_RADIUS_METERS}; radii above 25,000 m are clamped.
+     *
+     * @param latitude     center latitude in decimal degrees
+     * @param longitude    center longitude in decimal degrees
+     * @param radiusMeters search radius in meters
+     * @return Overpass QL query string
+     * @throws IllegalArgumentException if the coordinates fail {@link RouteMapGeometry#isValidCoordinate(double, double)}
+     */
     public static String buildFuelQuery(double latitude, double longitude, int radiusMeters) {
         if (!RouteMapGeometry.isValidCoordinate(latitude, longitude)) {
             throw new IllegalArgumentException("Invalid query coordinates");
@@ -64,6 +87,14 @@ public final class OverpassStationParser {
                 safeRadius, latitude, longitude);
     }
 
+    /**
+     * Parses an Overpass API JSON response into deduplicated fuel stations with optional distances from a reference point.
+     *
+     * @param jsonBody raw JSON response text
+     * @param refLat   reference latitude for distance calculation, or invalid to report {@code 0.0} m
+     * @param refLng   reference longitude for distance calculation, or invalid to report {@code 0.0} m
+     * @return {@link ParseResult} containing parsed stations or a failure message
+     */
     public static ParseResult parseResponse(String jsonBody, double refLat, double refLng) {
         if (jsonBody == null || jsonBody.trim().isEmpty()) {
             return ParseResult.failure("Empty Overpass response");

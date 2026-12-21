@@ -26,16 +26,30 @@ public class MaintenanceListAdapter extends RecyclerView.Adapter<RecyclerView.Vi
     public static final int VIEW_HEADER = 0;
     public static final int VIEW_ITEM = 1;
 
+    /** Row model representing either a section header or a maintenance component card. */
     public static class Row {
         public final int viewType;
         public final String sectionTitle;
         public final MaintenanceStatus sectionStatus;
         public final MaintenanceItem item;
 
+        /**
+         * Creates a section header row.
+         *
+         * @param title  the header title text
+         * @param status the maintenance status used to style the header icon and text color
+         * @return a header {@link Row} instance
+         */
         public static Row header(String title, MaintenanceStatus status) {
             return new Row(VIEW_HEADER, title, status, null);
         }
 
+        /**
+         * Creates a maintenance item card row.
+         *
+         * @param item the maintenance item to display in the card
+         * @return a card {@link Row} instance
+         */
         public static Row card(MaintenanceItem item) {
             return new Row(VIEW_ITEM, null, null, item);
         }
@@ -48,7 +62,13 @@ public class MaintenanceListAdapter extends RecyclerView.Adapter<RecyclerView.Vi
         }
     }
 
+    /** Listener invoked when the user clicks a maintenance component card. */
     public interface OnMaintenanceClickListener {
+        /**
+         * Called when a maintenance item card is tapped.
+         *
+         * @param item the tapped maintenance item
+         */
         void onMaintenanceClick(MaintenanceItem item);
     }
 
@@ -56,17 +76,38 @@ public class MaintenanceListAdapter extends RecyclerView.Adapter<RecyclerView.Vi
     private final double currentOdometerKm;
     private final OnMaintenanceClickListener listener;
 
+    /**
+     * Creates a sectioned adapter for maintenance overview items.
+     *
+     * @param rows              ordered list of header and card rows
+     * @param currentOdometerKm the active vehicle's current odometer reading in kilometres
+     * @param listener          callback invoked when a maintenance card is clicked
+     */
     public MaintenanceListAdapter(List<Row> rows, double currentOdometerKm, OnMaintenanceClickListener listener) {
         this.rows = rows;
         this.currentOdometerKm = currentOdometerKm;
         this.listener = listener;
     }
 
+    /**
+     * Returns whether the row at {@code position} is a section header ({@link #VIEW_HEADER}) or a
+     * maintenance card ({@link #VIEW_ITEM}).
+     *
+     * @param position the index in the row list
+     * @return the view type constant for the row
+     */
     @Override
     public int getItemViewType(int position) {
         return rows.get(position).viewType;
     }
 
+    /**
+     * Inflates a header or card view holder based on {@code viewType}.
+     *
+     * @param parent   the parent ViewGroup into which the new view will be added
+     * @param viewType either {@link #VIEW_HEADER} or {@link #VIEW_ITEM}
+     * @return a new {@link RecyclerView.ViewHolder} for the requested row type
+     */
     @NonNull
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -77,6 +118,13 @@ public class MaintenanceListAdapter extends RecyclerView.Adapter<RecyclerView.Vi
         return new CardHolder(inflater.inflate(R.layout.item_maintenance_card, parent, false));
     }
 
+    /**
+     * Binds either section header styling or maintenance card progress, status badge, and click
+     * handling for the row at {@code position}.
+     *
+     * @param holder   the view holder to populate
+     * @param position the index of the row in the backing list
+     */
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         Row row = rows.get(position);
@@ -144,6 +192,11 @@ public class MaintenanceListAdapter extends RecyclerView.Adapter<RecyclerView.Vi
         });
     }
 
+    /**
+     * Returns the total number of rows (headers plus cards).
+     *
+     * @return the size of the rows list
+     */
     @Override
     public int getItemCount() {
         return rows.size();

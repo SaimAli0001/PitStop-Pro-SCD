@@ -13,10 +13,22 @@ import androidx.work.WorkerParameters;
 public class MaintenanceAlertWorker extends Worker {
     public static final String WORK_NAME = "pitstop_maintenance_alert_check";
 
+    /**
+     * Constructs the periodic maintenance alert worker.
+     *
+     * @param context application context supplied by WorkManager
+     * @param workerParams worker configuration parameters
+     */
     public MaintenanceAlertWorker(@NonNull Context context, @NonNull WorkerParameters workerParams) {
         super(context, workerParams);
     }
 
+    /**
+     * Evaluates due maintenance alerts and dispatches notifications if background work is allowed
+     * and the captured lifecycle generation remains active.
+     *
+     * @return {@link Result#success()} in all cases
+     */
     @NonNull
     @Override
     public Result doWork() {

@@ -116,10 +116,16 @@ public class TripActivity extends AppCompatActivity {
         bindData();
     }
 
+    /**
+     * Returns the controller mediating trip details, distance correction, and reassignment.
+     *
+     * @return the {@link TripTrackingController} instance
+     */
     public TripTrackingController getTripTrackingController() {
         return controller;
     }
 
+    /** Refreshes the trip detail view in detail mode, or rebinds the hosted {@link TripsFragment}. */
     public void showActiveTrip() {
         if (routeDetailMode) {
             bindData();
@@ -131,6 +137,12 @@ public class TripActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Loads and renders the route details for {@code targetTripId} in-place when in detail mode,
+     * or launches a new detail instance of {@link TripActivity} otherwise.
+     *
+     * @param targetTripId ID of the trip whose route should be displayed
+     */
     public void renderRoute(long targetTripId) {
         if (routeDetailMode) {
             this.tripId = targetTripId;
@@ -142,11 +154,13 @@ public class TripActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
+    /** Stops active trip tracking via {@link TripTrackingService} and refreshes the active trip UI. */
     public void endTrip() {
         TripTrackingService.stopTrip(this);
         showActiveTrip();
     }
 
+    /** Opens {@link TripHistoryActivity}. */
     public void openTripHistory() {
         startActivity(new Intent(this, TripHistoryActivity.class));
     }
@@ -190,6 +204,7 @@ public class TripActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
+    /** Forwards low-memory notifications to the embedded {@link PitStopRouteMapView}. */
     @Override
     public void onLowMemory() {
         super.onLowMemory();

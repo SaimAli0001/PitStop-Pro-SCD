@@ -24,8 +24,20 @@ import java.util.Locale;
 /** RecyclerView adapter for Archived Vehicles (restore or permanent deletion). */
 public class ArchivedVehicleAdapter extends RecyclerView.Adapter<ArchivedVehicleAdapter.ViewHolder> {
 
+    /** Listener invoked when the user chooses to restore or permanently delete an archived vehicle. */
     public interface OnArchivedActionListener {
+        /**
+         * Called when the user taps Restore on an archived vehicle card.
+         *
+         * @param vehicle the archived vehicle to restore
+         */
         void onRestore(Vehicle vehicle);
+
+        /**
+         * Called when the user taps permanent delete on an archived vehicle card.
+         *
+         * @param vehicle the archived vehicle to delete permanently
+         */
         void onDeletePermanently(Vehicle vehicle);
     }
 
@@ -33,12 +45,25 @@ public class ArchivedVehicleAdapter extends RecyclerView.Adapter<ArchivedVehicle
     private final OnArchivedActionListener listener;
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.US);
 
+    /**
+     * Creates an adapter for displaying archived vehicle summaries.
+     *
+     * @param items    the list of archived vehicle summaries to bind
+     * @param listener callback listener for restore and permanent delete actions
+     */
     public ArchivedVehicleAdapter(List<ArchivedVehicleSummary> items,
                                   OnArchivedActionListener listener) {
         this.items = items;
         this.listener = listener;
     }
 
+    /**
+     * Inflates a new {@link ViewHolder} for an archived vehicle card.
+     *
+     * @param parent   the parent ViewGroup into which the new view will be added
+     * @param viewType the view type of the new view
+     * @return a new {@link ViewHolder} holding the inflated item layout
+     */
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -47,6 +72,12 @@ public class ArchivedVehicleAdapter extends RecyclerView.Adapter<ArchivedVehicle
         return new ViewHolder(view);
     }
 
+    /**
+     * Binds archived vehicle details, preserved record counts, and action buttons to {@code holder}.
+     *
+     * @param holder   the holder whose views should be updated
+     * @param position the position of the item within the adapter data set
+     */
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         ArchivedVehicleSummary item = items.get(position);
@@ -82,6 +113,11 @@ public class ArchivedVehicleAdapter extends RecyclerView.Adapter<ArchivedVehicle
         });
     }
 
+    /**
+     * Returns the total number of archived vehicle items.
+     *
+     * @return the size of the backing item list
+     */
     @Override
     public int getItemCount() {
         return items.size();

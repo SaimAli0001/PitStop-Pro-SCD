@@ -22,7 +22,13 @@ import java.util.List;
 /** RecyclerView adapter for Dashboard Recent Activity and Vehicle Profile Recent Vehicle Logs. */
 public class RecentActivityAdapter extends RecyclerView.Adapter<RecentActivityAdapter.ViewHolder> {
 
+    /** Listener invoked when the user taps an activity feed row. */
     public interface OnActivityClickListener {
+        /**
+         * Called when an activity feed item is clicked.
+         *
+         * @param item the clicked activity feed entry
+         */
         void onActivityClick(ActivityFeedItem item);
     }
 
@@ -30,6 +36,14 @@ public class RecentActivityAdapter extends RecyclerView.Adapter<RecentActivityAd
     private final boolean compactProfileMode;
     private final OnActivityClickListener listener;
 
+    /**
+     * Creates an adapter for recent activity items.
+     *
+     * @param items              the activity items to display
+     * @param compactProfileMode {@code true} to hide category icons and trailing amounts for the
+     *                           compact vehicle profile layout
+     * @param listener           callback invoked when a row is clicked
+     */
     public RecentActivityAdapter(List<ActivityFeedItem> items,
                                  boolean compactProfileMode,
                                  OnActivityClickListener listener) {
@@ -38,6 +52,13 @@ public class RecentActivityAdapter extends RecyclerView.Adapter<RecentActivityAd
         this.listener = listener;
     }
 
+    /**
+     * Inflates a new {@link ViewHolder} for a recent activity row.
+     *
+     * @param parent   the parent ViewGroup into which the new view will be added
+     * @param viewType the view type of the new view
+     * @return a new {@link ViewHolder} holding the inflated layout
+     */
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -46,6 +67,13 @@ public class RecentActivityAdapter extends RecyclerView.Adapter<RecentActivityAd
         return new ViewHolder(view);
     }
 
+    /**
+     * Binds title, subtitle, optional category icon styling, trailing amount or chevron, and click
+     * handling for the item at {@code position}.
+     *
+     * @param holder   the view holder to populate
+     * @param position the index of the item in the backing list
+     */
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         ActivityFeedItem item = items.get(position);
@@ -92,6 +120,11 @@ public class RecentActivityAdapter extends RecyclerView.Adapter<RecentActivityAd
         });
     }
 
+    /**
+     * Returns the total number of activity items in the adapter.
+     *
+     * @return the size of the items list
+     */
     @Override
     public int getItemCount() {
         return items.size();

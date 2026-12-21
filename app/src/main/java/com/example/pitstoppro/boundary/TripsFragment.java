@@ -83,6 +83,14 @@ public class TripsFragment extends Fragment {
                 }
             });
 
+    /**
+     * Inflates the Trips fragment layout.
+     *
+     * @param inflater           the inflater used to inflate views in the fragment
+     * @param container          the optional parent view that the fragment UI will attach to
+     * @param savedInstanceState previously saved state, if any
+     * @return the inflated root view
+     */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -90,6 +98,13 @@ public class TripsFragment extends Fragment {
         return inflater.inflate(R.layout.fragment_trips, container, false);
     }
 
+    /**
+     * Initializes the live route map, pending trips queue, tracking controls, and observes
+     * {@link TripTrackingService#getLiveState()}.
+     *
+     * @param view               the root view returned by {@link #onCreateView}
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -132,12 +147,14 @@ public class TripsFragment extends Fragment {
         bindData();
     }
 
+    /** Forwards start lifecycle event to the embedded live route map view. */
     @Override
     public void onStart() {
         super.onStart();
         if (liveRouteMap != null) liveRouteMap.onStart();
     }
 
+    /** Resumes the live route map, ensures auto-tracking monitor eligibility, and refreshes trip data. */
     @Override
     public void onResume() {
         super.onResume();
@@ -148,24 +165,32 @@ public class TripsFragment extends Fragment {
         bindData();
     }
 
+    /** Pauses the embedded live route map view. */
     @Override
     public void onPause() {
         if (liveRouteMap != null) liveRouteMap.onPause();
         super.onPause();
     }
 
+    /** Stops the embedded live route map view. */
     @Override
     public void onStop() {
         if (liveRouteMap != null) liveRouteMap.onStop();
         super.onStop();
     }
 
+    /**
+     * Saves the state of the embedded live route map view.
+     *
+     * @param outState bundle into which saved state should be written
+     */
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         if (liveRouteMap != null) liveRouteMap.onSaveInstanceState(outState);
     }
 
+    /** Destroys and clears the embedded live route map view when the fragment view is torn down. */
     @Override
     public void onDestroyView() {
         if (liveRouteMap != null) {
@@ -175,12 +200,14 @@ public class TripsFragment extends Fragment {
         super.onDestroyView();
     }
 
+    /** Forwards low-memory notifications to the embedded live route map view. */
     @Override
     public void onLowMemory() {
         super.onLowMemory();
         if (liveRouteMap != null) liveRouteMap.onLowMemory();
     }
 
+    /** Loads the active vehicle status text and refreshes the pending automatic trips queue. */
     public void bindData() {
         if (!isAdded() || tvTripsEmptySubtitle == null) return;
         vehicleController.getActiveVehicleAsync(v -> {

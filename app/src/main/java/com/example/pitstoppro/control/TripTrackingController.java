@@ -26,12 +26,24 @@ public class TripTrackingController {
 
     private final MockDataProvider fallbackRepo = MockDataProvider.getInstance();
 
+    /**
+     * Ensures {@link RepositoryProvider} is initialized using the application context.
+     *
+     * @param context Android context, ignored if {@code null}
+     */
     public void ensureInitialized(Context context) {
         if (context != null) {
             RepositoryProvider.init(context.getApplicationContext());
         }
     }
 
+    /**
+     * Returns trips for a vehicle filtered by the given period label synchronously.
+     *
+     * @param vehicleId    identifier of the vehicle
+     * @param filterPeriod period label (such as {@code "Today"}, {@code "This Week"}, or {@code "All"})
+     * @return filtered list of {@link Trip} records
+     */
     public List<Trip> getTrips(long vehicleId, String filterPeriod) {
         if (RepositoryProvider.isInitialized()) {
             return RepositoryProvider.get().getTrips().getTripsForVehicleSync(vehicleId, filterPeriod);
@@ -55,6 +67,12 @@ public class TripTrackingController {
         return filtered;
     }
 
+    /**
+     * Loads the active vehicle, filtered trips, and accepted GPS samples per trip asynchronously.
+     *
+     * @param filterPeriod period filter label
+     * @param callback     receives the {@link TripHistoryBundle}, or may be {@code null}
+     */
     public void getTripHistoryBundleAsync(String filterPeriod, ResultCallback<TripHistoryBundle> callback) {
         if (!RepositoryProvider.isInitialized()) {
             Vehicle active = fallbackRepo.getActiveVehicle();
@@ -77,6 +95,12 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Loads a trip, its accepted GPS samples, owning vehicle, and other non-archived vehicles asynchronously.
+     *
+     * @param tripId   identifier of the trip
+     * @param callback receives the {@link TripDetailBundle}, or may be {@code null}
+     */
     public void getTripDetailBundleAsync(long tripId, ResultCallback<TripDetailBundle> callback) {
         if (!RepositoryProvider.isInitialized()) {
             Trip t = fallbackRepo.getTripById(tripId);
@@ -103,6 +127,12 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Loads a pending trip along with garage vehicles and explicit vehicle resolution state asynchronously.
+     *
+     * @param tripId   identifier of the pending trip
+     * @param callback receives the {@link TripConfirmationBundle}, or may be {@code null}
+     */
     public void getTripConfirmationBundleAsync(long tripId, ResultCallback<TripConfirmationBundle> callback) {
         if (!RepositoryProvider.isInitialized()) {
             if (callback != null) {
@@ -122,6 +152,11 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Loads all pending unconfirmed trips asynchronously.
+     *
+     * @param callback receives the list of pending {@link Trip} entries, or an empty list if uninitialized
+     */
     public void getPendingTripsAsync(ResultCallback<List<Trip>> callback) {
         if (!RepositoryProvider.isInitialized()) {
             if (callback != null) callback.onResult(Collections.emptyList());
@@ -133,6 +168,11 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Loads all pending trips together with non-archived garage vehicles and an ID map including archived vehicles.
+     *
+     * @param callback receives the {@link PendingTripsBundle}, or may be {@code null}
+     */
     public void getPendingTripsBundleAsync(ResultCallback<PendingTripsBundle> callback) {
         if (!RepositoryProvider.isInitialized()) {
             if (callback != null) {
@@ -150,6 +190,12 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Confirms a pending trip using its linked vehicle asynchronously.
+     *
+     * @param tripId   identifier of the pending trip
+     * @param callback receives the confirmed {@link Trip}, or {@code null} on failure
+     */
     public void confirmPendingTripAsync(long tripId, ResultCallback<Trip> callback) {
         if (!RepositoryProvider.isInitialized()) {
             if (callback != null) callback.onResult(null);
@@ -161,6 +207,13 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Confirms a pending trip assigned to an explicitly selected vehicle asynchronously.
+     *
+     * @param tripId            identifier of the pending trip
+     * @param selectedVehicleId identifier of the vehicle chosen by the user
+     * @param callback          receives the {@link TripRepository.TripConfirmationResult}, or may be {@code null}
+     */
     public void confirmPendingTripForVehicleAsync(long tripId, long selectedVehicleId,
                                                   ResultCallback<TripRepository.TripConfirmationResult> callback) {
         if (!RepositoryProvider.isInitialized()) {
@@ -178,6 +231,13 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Reassigns an existing trip to another vehicle asynchronously.
+     *
+     * @param tripId       identifier of the trip to move
+     * @param newVehicleId identifier of the destination vehicle
+     * @param callback     receives the {@link TripRepository.TripReassignmentResult}, or may be {@code null}
+     */
     public void reassignTripVehicleAsync(long tripId, long newVehicleId,
                                          ResultCallback<TripRepository.TripReassignmentResult> callback) {
         if (!RepositoryProvider.isInitialized()) {
@@ -193,6 +253,12 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Discards a pending candidate trip asynchronously.
+     *
+     * @param tripId   identifier of the candidate trip
+     * @param callback receives {@code true} if discarded, or {@code false} if uninitialized or failed
+     */
     public void discardPendingTripAsync(long tripId, ResultCallback<Boolean> callback) {
         if (!RepositoryProvider.isInitialized()) {
             if (callback != null) callback.onResult(false);
@@ -204,6 +270,12 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Deletes a persisted trip asynchronously.
+     *
+     * @param tripId   identifier of the trip to delete
+     * @param callback receives {@code true} if deleted, or {@code false} if uninitialized or failed
+     */
     public void deleteTripAsync(long tripId, ResultCallback<Boolean> callback) {
         if (!RepositoryProvider.isInitialized()) {
             if (callback != null) callback.onResult(false);
@@ -215,6 +287,16 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Creates and saves a manually entered trip asynchronously.
+     *
+     * @param vehicleId       identifier of the vehicle
+     * @param distanceKm      trip distance in km
+     * @param startLabel      starting location label
+     * @param endLabel        ending location label
+     * @param durationMinutes trip duration in minutes
+     * @param callback        receives the created {@link Trip}, or {@code null} if uninitialized
+     */
     public void addManualTripAsync(long vehicleId, double distanceKm, String startLabel,
                                    String endLabel, long durationMinutes,
                                    ResultCallback<Trip> callback) {
@@ -229,6 +311,13 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Corrects a trip's recorded distance asynchronously and posts {@code onDone} to the main thread.
+     *
+     * @param tripId        identifier of the trip
+     * @param newDistanceKm corrected distance in km
+     * @param onDone        optional completion callback
+     */
     public void correctTripDistanceAsync(long tripId, double newDistanceKm, Runnable onDone) {
         if (!RepositoryProvider.isInitialized()) {
             Trip t = fallbackRepo.getTripById(tripId);
@@ -242,18 +331,37 @@ public class TripTrackingController {
         });
     }
 
+    /**
+     * Retrieves a trip by ID synchronously.
+     *
+     * @param tripId identifier of the trip
+     * @return matching {@link Trip}, or {@code null} if not found
+     */
     public Trip getTripById(long tripId) {
         return RepositoryProvider.isInitialized()
                 ? RepositoryProvider.get().getTrips().getTripByIdSync(tripId)
                 : fallbackRepo.getTripById(tripId);
     }
 
+    /**
+     * Sums {@link Trip#getDistanceKm()} across the provided list of trips.
+     *
+     * @param list trips to total
+     * @return total distance in km
+     */
     public double computeTotalDistance(List<Trip> list) {
         double total = 0.0;
         for (Trip t : list) total += t.getDistanceKm();
         return total;
     }
 
+    /**
+     * Updates a trip's distance in memory and adjusts its vehicle's odometer, tracked distance, and maintenance statuses.
+     * Ignored when {@code trip} is {@code null} or {@code newDistanceKm < 0}.
+     *
+     * @param trip          trip to update
+     * @param newDistanceKm corrected distance in km
+     */
     public void correctTripDistance(Trip trip, double newDistanceKm) {
         if (trip == null || newDistanceKm < 0) return;
         double delta = newDistanceKm - trip.getDistanceKm();
@@ -267,15 +375,29 @@ public class TripTrackingController {
         }
     }
 
+    /** Combined trip history payload containing the active vehicle, filtered trips, and route samples per trip. */
     public static class TripHistoryBundle {
         public final Vehicle activeVehicle;
         public final List<Trip> trips;
         public final Map<Long, List<LocationSample>> samplesByTripId;
 
+        /**
+         * Creates a trip history bundle without route sample maps.
+         *
+         * @param activeVehicle active vehicle, or {@code null}
+         * @param trips         filtered trips for the active vehicle
+         */
         public TripHistoryBundle(Vehicle activeVehicle, List<Trip> trips) {
             this(activeVehicle, trips, Collections.emptyMap());
         }
 
+        /**
+         * Creates a trip history bundle with accepted GPS samples keyed by trip ID.
+         *
+         * @param activeVehicle   active vehicle, or {@code null}
+         * @param trips           filtered trips for the active vehicle
+         * @param samplesByTripId map of trip ID to accepted {@link LocationSample} lists
+         */
         public TripHistoryBundle(Vehicle activeVehicle, List<Trip> trips,
                                  Map<Long, List<LocationSample>> samplesByTripId) {
             this.activeVehicle = activeVehicle;
@@ -284,16 +406,31 @@ public class TripTrackingController {
         }
     }
 
+    /** Detail payload pairing a trip with its GPS samples, owning vehicle, and reassignment candidates. */
     public static class TripDetailBundle {
         public final Trip trip;
         public final List<LocationSample> samples;
         public final Vehicle tripVehicle;
         public final List<Vehicle> otherNonArchivedVehicles;
 
+        /**
+         * Creates a minimal trip detail bundle without vehicle reassignment context.
+         *
+         * @param trip    selected trip, or {@code null}
+         * @param samples accepted GPS samples for the trip
+         */
         public TripDetailBundle(Trip trip, List<LocationSample> samples) {
             this(trip, samples, null, Collections.emptyList());
         }
 
+        /**
+         * Creates a complete trip detail bundle.
+         *
+         * @param trip                     selected trip, or {@code null}
+         * @param samples                  accepted GPS samples for the trip
+         * @param tripVehicle              vehicle currently linked to the trip (may be archived)
+         * @param otherNonArchivedVehicles other active garage vehicles eligible for reassignment
+         */
         public TripDetailBundle(Trip trip, List<LocationSample> samples,
                                 Vehicle tripVehicle, List<Vehicle> otherNonArchivedVehicles) {
             this.trip = trip;
@@ -304,11 +441,19 @@ public class TripTrackingController {
         }
     }
 
+    /** Payload backing the pending-trips review screen with active and archived vehicle lookups. */
     public static class PendingTripsBundle {
         public final List<Trip> pendingTrips;
         public final List<Vehicle> nonArchivedVehicles;
         public final Map<Long, Vehicle> allVehiclesById;
 
+        /**
+         * Creates a pending trips bundle.
+         *
+         * @param pendingTrips        pending unconfirmed trips
+         * @param nonArchivedVehicles selectable non-archived vehicles
+         * @param allVehiclesById     lookup map of all vehicles including archived entries
+         */
         public PendingTripsBundle(List<Trip> pendingTrips, List<Vehicle> nonArchivedVehicles,
                                   Map<Long, Vehicle> allVehiclesById) {
             this.pendingTrips = pendingTrips != null ? pendingTrips : Collections.emptyList();
@@ -317,11 +462,19 @@ public class TripTrackingController {
         }
     }
 
+    /** Payload backing the single-trip confirmation dialog/screen. */
     public static class TripConfirmationBundle {
         public final Trip trip;
         public final List<Vehicle> nonArchivedVehicles;
         public final VehicleAssociationPolicy.VehicleResolutionResult suggestedResolution;
 
+        /**
+         * Creates a trip confirmation bundle.
+         *
+         * @param trip                pending trip awaiting confirmation, or {@code null}
+         * @param nonArchivedVehicles selectable non-archived vehicles
+         * @param suggestedResolution explicit resolution result for the trip's linked vehicle ID
+         */
         public TripConfirmationBundle(Trip trip,
                                       List<Vehicle> nonArchivedVehicles,
                                       VehicleAssociationPolicy.VehicleResolutionResult suggestedResolution) {

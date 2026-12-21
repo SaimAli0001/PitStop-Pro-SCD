@@ -19,12 +19,32 @@ import java.io.IOException;
 public final class ReceiptOcrProcessor {
     /** Callback delivering extracted receipt fields or an error message on completion. */
     public interface Callback {
+        /**
+         * Invoked on the main thread when ML Kit finishes recognizing receipt text.
+         *
+         * @param parsed structured receipt fields parsed from {@code rawText}
+         * @param rawText full recognized OCR text
+         */
         void onSuccess(ReceiptTextParser.ParsedReceipt parsed, String rawText);
+
+        /**
+         * Invoked on the main thread if validation, image loading, or OCR recognition fails.
+         *
+         * @param message human-readable error description
+         */
         void onError(String message);
     }
 
     private ReceiptOcrProcessor() {}
 
+    /**
+     * Runs on-device ML Kit Latin text recognition on a local image file, parses the result with
+     * {@link ReceiptTextParser}, and dispatches success or error callbacks on the main thread.
+     *
+     * @param context Android context used to load the image URI
+     * @param imagePath absolute file path of the receipt image
+     * @param callback optional callback receiving parsed receipt data or an error message
+     */
     public static void processImageFile(Context context, String imagePath, Callback callback) {
         if (context == null || imagePath == null || imagePath.trim().isEmpty()) {
             if (callback != null) MainThreadHelper.post(() -> callback.onError("Invalid image path."));

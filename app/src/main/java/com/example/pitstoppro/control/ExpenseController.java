@@ -23,6 +23,13 @@ import java.util.stream.Collectors;
 public class ExpenseController {
     private final MockDataProvider fallbackRepo = MockDataProvider.getInstance();
 
+    /**
+     * Returns expenses for a vehicle filtered by category synchronously.
+     *
+     * @param vehicleId      identifier of the vehicle
+     * @param categoryFilter category name to match, or {@code "All"}/{@code null} for all categories
+     * @return matching list of {@link Expense} entries
+     */
     public List<Expense> getExpenses(long vehicleId, String categoryFilter) {
         if (RepositoryProvider.isInitialized()) {
             return RepositoryProvider.get().getExpenses().searchExpensesSync(vehicleId, categoryFilter, "");
@@ -37,6 +44,13 @@ public class ExpenseController {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Computes the total spending in PKR for a vehicle within a single category synchronously.
+     *
+     * @param vehicleId identifier of the vehicle
+     * @param category  expense category label
+     * @return sum of matching amounts in PKR, or {@code 0.0} if none exist
+     */
     public double sumByCategory(long vehicleId, String category) {
         if (RepositoryProvider.isInitialized()) {
             Double val = RepositoryProvider.get().getExpenses().getCategoryTotalsSync(vehicleId).get(category);
@@ -67,6 +81,13 @@ public class ExpenseController {
                         Collectors.summingDouble(e -> e.getAmountPKR().doubleValue())));
     }
 
+    /**
+     * Loads the active vehicle, filtered expenses, category totals, and monthly spending series asynchronously.
+     *
+     * @param categoryFilter category filter label, or {@code "All"} for all categories
+     * @param searchQuery    free-text search query applied when Room repositories are initialized
+     * @param callback       receives the populated {@link ExpensesTabBundle}, or may be {@code null}
+     */
     public void getExpensesTabBundleAsync(String categoryFilter, String searchQuery,
                                           ResultCallback<ExpensesTabBundle> callback) {
         if (!RepositoryProvider.isInitialized()) {
@@ -102,6 +123,15 @@ public class ExpenseController {
         });
     }
 
+    /**
+     * Persists a general (non-fuel) expense synchronously without an attached receipt.
+     *
+     * @param vehicleId   identifier of the vehicle
+     * @param category    expense category label
+     * @param description expense description
+     * @param amountPkr   expense amount in PKR
+     * @param dateLabel   formatted display date string
+     */
     public void addGeneralExpense(long vehicleId, String category, String description,
                                   double amountPkr, String dateLabel) {
         if (RepositoryProvider.isInitialized()) {
@@ -112,6 +142,18 @@ public class ExpenseController {
         }
     }
 
+    /**
+     * Persists a general expense with optional receipt metadata asynchronously and posts {@code onDone} to the main thread.
+     *
+     * @param vehicleId   identifier of the vehicle
+     * @param category    expense category label
+     * @param description expense description
+     * @param amountPkr   expense amount in PKR
+     * @param dateLabel   formatted display date string
+     * @param receiptId   optional database ID of the linked receipt draft
+     * @param receiptUri  optional URI or file path of the receipt image
+     * @param onDone      optional completion callback
+     */
     public void addGeneralExpenseAsync(long vehicleId, String category, String description,
                                        double amountPkr, String dateLabel,
                                        Long receiptId, String receiptUri,
@@ -128,6 +170,19 @@ public class ExpenseController {
         });
     }
 
+    /**
+     * Saves an OCR-extracted draft receipt for the active vehicle asynchronously.
+     *
+     * @param imagePath        local path to the captured receipt image
+     * @param rawText          raw OCR text extracted from the image
+     * @param merchantName     parsed merchant or station name
+     * @param totalAmountPkr   parsed total amount string in PKR
+     * @param pricePerLitrePkr parsed price-per-litre string in PKR
+     * @param litres           parsed volume string in litres
+     * @param detectedDateText parsed date string
+     * @param confidenceScore  overall OCR parsing confidence score
+     * @param callback         receives the saved {@link ReceiptData}, or {@code null} if unavailable
+     */
     public void saveDraftReceiptAsync(String imagePath, String rawText, String merchantName,
                                       String totalAmountPkr, String pricePerLitrePkr,
                                       String litres, String detectedDateText,
@@ -151,6 +206,17 @@ public class ExpenseController {
         });
     }
 
+    /**
+     * Updates user-reviewed fields of a saved receipt draft asynchronously.
+     *
+     * @param receiptId database identifier of the receipt draft
+     * @param merchant  reviewed merchant name
+     * @param amount    reviewed total amount string
+     * @param price     reviewed price-per-litre string
+     * @param litres    reviewed litres string
+     * @param date      reviewed date string
+     * @param onDone    optional completion callback
+     */
     public void updateReviewedReceiptDraftAsync(long receiptId, String merchant, String amount,
                                                 String price, String litres, String date,
                                                 Runnable onDone) {
@@ -172,6 +238,14 @@ public class ExpenseController {
         public final Map<String, Double> categoryTotals;
         public final List<MonthlySpendingPoint> monthlyTotals;
 
+        /**
+         * Creates an expenses tab data bundle.
+         *
+         * @param activeVehicle  currently active vehicle, or {@code null}
+         * @param expenses       filtered list of expenses
+         * @param categoryTotals map of category name to total spend in PKR
+         * @param monthlyTotals  chronological monthly spending summary points
+         */
         public ExpensesTabBundle(Vehicle activeVehicle, List<Expense> expenses,
                                  Map<String, Double> categoryTotals, List<MonthlySpendingPoint> monthlyTotals) {
             this.activeVehicle = activeVehicle;

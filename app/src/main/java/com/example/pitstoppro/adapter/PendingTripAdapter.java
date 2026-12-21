@@ -31,10 +31,35 @@ import java.util.Map;
  * with inline vehicle attribution/selection and Confirm/Discard actions.
  */
 public class PendingTripAdapter extends RecyclerView.Adapter<PendingTripAdapter.VH> {
+    /** Listener invoked for review, confirmation, vehicle attribution, and discard actions. */
     public interface Listener {
+        /**
+         * Called when the user taps a pending trip card to inspect its details.
+         *
+         * @param trip the pending trip to review
+         */
         void onReviewTrip(Trip trip);
+
+        /**
+         * Called when the user confirms a pending trip for a specific vehicle.
+         *
+         * @param trip              the pending trip to confirm
+         * @param selectedVehicleId the ID of the non-archived vehicle selected for the trip
+         */
         void onConfirmTrip(Trip trip, long selectedVehicleId);
+
+        /**
+         * Called when confirmation requires choosing a vehicle across multiple active vehicles.
+         *
+         * @param trip the pending trip needing vehicle confirmation
+         */
         void onOpenVehicleConfirmation(Trip trip);
+
+        /**
+         * Called when the user taps Discard on a pending trip card.
+         *
+         * @param trip the pending trip to discard
+         */
         void onDiscardTrip(Trip trip);
     }
 
@@ -44,6 +69,14 @@ public class PendingTripAdapter extends RecyclerView.Adapter<PendingTripAdapter.
     private final Listener listener;
     private final Map<Long, Long> explicitlyChosenByTripId = new HashMap<>();
 
+    /**
+     * Creates an adapter for pending automatic trip candidates.
+     *
+     * @param items               the pending trips to display (null treated as empty)
+     * @param nonArchivedVehicles active, non-archived vehicles eligible to receive trips
+     * @param allVehiclesById     lookup map of all vehicles including archived ones for attribution labels
+     * @param listener            callback listener for card actions
+     */
     public PendingTripAdapter(List<Trip> items, List<Vehicle> nonArchivedVehicles,
                               Map<Long, Vehicle> allVehiclesById, Listener listener) {
         this.items = items != null ? items : Collections.emptyList();
@@ -52,6 +85,13 @@ public class PendingTripAdapter extends RecyclerView.Adapter<PendingTripAdapter.
         this.listener = listener;
     }
 
+    /**
+     * Inflates a new {@link VH} for a pending trip card.
+     *
+     * @param parent   the parent ViewGroup into which the new view will be added
+     * @param viewType the view type of the new view
+     * @return a new {@link VH} wrapping the inflated layout
+     */
     @NonNull
     @Override
     public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -59,6 +99,13 @@ public class PendingTripAdapter extends RecyclerView.Adapter<PendingTripAdapter.
         return new VH(v);
     }
 
+    /**
+     * Binds trip summary metadata, vehicle attribution selector state according to
+     * {@link VehicleAssociationPolicy.VehicleSelectionMode}, warnings, and confirm/discard handlers.
+     *
+     * @param h        the view holder to update
+     * @param position the index of the pending trip in the backing list
+     */
     @Override
     public void onBindViewHolder(@NonNull VH h, int position) {
         Trip t = items.get(position);
@@ -179,11 +226,17 @@ public class PendingTripAdapter extends RecyclerView.Adapter<PendingTripAdapter.
         return null;
     }
 
+    /**
+     * Returns the total number of pending trips in the adapter.
+     *
+     * @return the size of the items list
+     */
     @Override
     public int getItemCount() {
         return items.size();
     }
 
+    /** ViewHolder caching child views for a pending automatic trip card. */
     public static class VH extends RecyclerView.ViewHolder {
         final TextView tvTitle;
         final TextView tvBadge;

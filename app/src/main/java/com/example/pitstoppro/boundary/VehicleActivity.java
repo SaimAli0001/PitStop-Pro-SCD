@@ -235,14 +235,26 @@ public class VehicleActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Returns the controller handling vehicle validation, creation, updates, and selection.
+     *
+     * @return the {@link VehicleController} instance
+     */
     public VehicleController getVehicleController() {
         return controller;
     }
 
+    /** Launches {@link VehicleActivity} in add-vehicle form mode. */
     public void showVehicleForm() {
         startActivity(new Intent(this, VehicleActivity.class));
     }
 
+    /**
+     * Launches {@link VehicleActivity} in edit mode when {@code targetEditVehicleId} is positive,
+     * or add mode otherwise.
+     *
+     * @param targetEditVehicleId ID of the vehicle to edit, or a non-positive value to add a new one
+     */
     public void showVehicleForm(long targetEditVehicleId) {
         Intent intent = new Intent(this, VehicleActivity.class);
         if (targetEditVehicleId > 0) {
@@ -251,6 +263,21 @@ public class VehicleActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
+    /**
+     * Registers a new vehicle asynchronously, refreshes any hosted garage fragment, and invokes
+     * {@code onDone}.
+     *
+     * @param make       vehicle manufacturer
+     * @param model      vehicle model name
+     * @param year       model year
+     * @param fuelType   primary fuel type
+     * @param regNo      registration plate number
+     * @param engine     engine capacity descriptor
+     * @param bodyStyle  selected body style label
+     * @param odometerKm initial odometer reading in kilometres
+     * @param photoPath  optional local vehicle photo path
+     * @param onDone     optional callback invoked after registration completes
+     */
     public void submitVehicle(String make, String model, int year, String fuelType,
                               String regNo, String engine, String bodyStyle,
                               double odometerKm, String photoPath, Runnable onDone) {
@@ -262,6 +289,22 @@ public class VehicleActivity extends AppCompatActivity {
                 });
     }
 
+    /**
+     * Updates an existing vehicle asynchronously, refreshes any hosted garage fragment, and invokes
+     * {@code onDone}.
+     *
+     * @param vehicleId ID of the vehicle to update
+     * @param make      vehicle manufacturer
+     * @param model     vehicle model name
+     * @param year      model year
+     * @param fuelType  primary fuel type
+     * @param regNo     registration plate number
+     * @param engine    engine capacity descriptor
+     * @param bodyStyle selected body style label
+     * @param odoKm     updated odometer reading in kilometres
+     * @param photoPath optional local vehicle photo path
+     * @param onDone    optional callback invoked after the update completes
+     */
     public void updateVehicle(long vehicleId, String make, String model, int year,
                               String fuelType, String regNo, String engine,
                               String bodyStyle, double odoKm, String photoPath, Runnable onDone) {
@@ -273,6 +316,11 @@ public class VehicleActivity extends AppCompatActivity {
                 });
     }
 
+    /**
+     * Marks the specified vehicle as active asynchronously and refreshes any hosted garage fragment.
+     *
+     * @param vehicleId ID of the vehicle to select as active
+     */
     public void selectVehicle(long vehicleId) {
         controller.selectActiveVehicleAsync(vehicleId, this::refreshGarageIfHosted);
     }

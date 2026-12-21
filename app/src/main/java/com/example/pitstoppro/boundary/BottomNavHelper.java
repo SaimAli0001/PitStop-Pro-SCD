@@ -20,12 +20,26 @@ import com.example.pitstoppro.utils.Constants;
  * so active states and navigation remain uniform without duplicating Activities.
  */
 public final class BottomNavHelper {
+    /** Listener invoked when one of the five bottom navigation tabs is tapped. */
     public interface OnTabSelectedListener {
+        /**
+         * Called when the user selects a bottom navigation tab.
+         *
+         * @param tabIndex zero-based index of the selected tab (Home through AI)
+         */
         void onTabSelected(int tabIndex);
     }
 
     private BottomNavHelper() {}
 
+    /**
+     * Applies active/inactive icon tints, text colors, typeface weights, and click listeners to
+     * the five bottom navigation tabs inside {@code root}.
+     *
+     * @param root      the view hierarchy containing the bottom navigation views (no-op if {@code null})
+     * @param activeTab index of the tab to highlight as active
+     * @param listener  optional listener notified when a tab is tapped
+     */
     public static void setup(View root, int activeTab, OnTabSelectedListener listener) {
         if (root == null) return;
         int activeColor = ContextCompat.getColor(root.getContext(), R.color.accent_lime);
@@ -59,6 +73,14 @@ public final class BottomNavHelper {
         }
     }
 
+    /**
+     * Configures bottom navigation for a detail activity so tapping any tab routes back to
+     * {@link MainActivity} on that tab and finishes the current activity.
+     *
+     * @param activity  the hosting detail activity
+     * @param root      the view hierarchy containing the bottom navigation views
+     * @param activeTab index of the tab to highlight as active
+     */
     public static void setupForDetailActivity(Activity activity, View root, int activeTab) {
         setup(root, activeTab, tabIndex -> {
             Intent intent = new Intent(activity, MainActivity.class);

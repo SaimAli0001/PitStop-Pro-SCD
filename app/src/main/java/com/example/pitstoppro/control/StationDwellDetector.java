@@ -29,6 +29,7 @@ public class StationDwellDetector {
     public static final long COOLDOWN_MILLIS = 30L * 60_000L;
     public static final long SNOOZE_MILLIS = 5L * 60_000L;
 
+    /** Current station proximity and dwell monitoring state. */
     public enum WatchState {
         IDLE,
         APPROACHING,
@@ -36,6 +37,7 @@ public class StationDwellDetector {
         PROMPTED_COOLDOWN
     }
 
+    /** Outcome of evaluating a single GPS fix against nearby petrol stations. */
     public static final class EvaluationResult {
         public final WatchState state;
         @Nullable public final StationLookupProvider.StationInfo triggeredStation;
@@ -45,6 +47,17 @@ public class StationDwellDetector {
         public final int validDwellSamples;
         public final String rejectionReason;
 
+        /**
+         * Creates a station dwell evaluation result.
+         *
+         * @param state             resulting {@link WatchState}
+         * @param triggeredStation  station that met the dwell trigger threshold, or {@code null}
+         * @param watchedStation    station currently being tracked or cooled down, or {@code null}
+         * @param proximityMeters   distance to the station in meters, or {@code -1.0} if none
+         * @param dwellDurationMs   accumulated stationary dwell duration in milliseconds
+         * @param validDwellSamples count of stationary samples accumulated at the anchor
+         * @param rejectionReason   diagnostic reason when no prompt fired, or empty string
+         */
         public EvaluationResult(WatchState state,
                                 @Nullable StationLookupProvider.StationInfo triggeredStation,
                                 @Nullable StationLookupProvider.StationInfo watchedStation,
@@ -73,6 +86,20 @@ public class StationDwellDetector {
     private LocationSampleFilter.Sample lastValidSample = null;
     private final Map<String, Long> suppressedUntilMs = new HashMap<>();
 
+    /**
+     * Evaluates a timestamped GPS fix for station approach and stationary refueling dwell.
+     * Triggers a prompt once at least {@link #MIN_STATION_DWELL_SAMPLES} samples span
+     * {@link #STATION_DWELL_DURATION_MS} within {@link #STATION_PROXIMITY_RADIUS_M} at
+     * {@link #STATIONARY_SPEED_THRESHOLD_KMH} or slower, then applies {@link #COOLDOWN_MILLIS}.
+     *
+     * @param latitude       latitude in decimal degrees
+     * @param longitude      longitude in decimal degrees
+     * @param speedKmh       measured speed in km/h
+     * @param accuracyMeters horizontal accuracy radius in meters
+     * @param fixTimestampMs fix timestamp in epoch milliseconds
+     * @param provider       station lookup provider, or {@code null}
+     * @return {@link EvaluationResult} describing updated state and any triggered station
+     */
     public EvaluationResult evaluateFix(double latitude,
                                         double longitude,
                                         double speedKmh,
@@ -182,6 +209,17 @@ public class StationDwellDetector {
                 station.distanceMeters, dwellMs, validDwellSamples, "awaiting_dwell_threshold");
     }
 
+    /**
+     * Convenience wrapper over {@link #evaluateFix(double, double, double, float, long, StationLookupProvider)}
+     * assuming 10 m horizontal accuracy.
+     *
+     * @param latitude  latitude in decimal degrees
+     * @param longitude longitude in decimal degrees
+     * @param speedKmh  measured speed in km/h
+     * @param nowMillis fix timestamp in epoch milliseconds
+     * @param provider  station lookup provider
+     * @return triggered {@link StationLookupProvider.StationInfo}, or {@code null} if not triggered
+     */
     @Nullable
     public StationLookupProvider.StationInfo evaluate(double latitude,
                                                       double longitude,
@@ -192,6 +230,12 @@ public class StationDwellDetector {
         return res.triggeredStation;
     }
 
+    /**
+     * Suppresses prompts for the given station for {@link #SNOOZE_MILLIS} and clears any active dwell for it.
+     *
+     * @param placeId   provider place identifier
+     * @param nowMillis current timestamp in epoch milliseconds
+     */
     public void snoozeStation(String placeId, long nowMillis) {
         if (placeId != null) {
             suppressedUntilMs.put(placeId, nowMillis + SNOOZE_MILLIS);
@@ -201,6 +245,12 @@ public class StationDwellDetector {
         }
     }
 
+    /**
+     * Suppresses prompts for the given station for {@link #COOLDOWN_MILLIS} after dismissal and clears active dwell for it.
+     *
+     * @param placeId   provider place identifier
+     * @param nowMillis current timestamp in epoch milliseconds
+     */
     public void markDeclined(String placeId, long nowMillis) {
         if (placeId != null) {
             suppressedUntilMs.put(placeId, nowMillis + COOLDOWN_MILLIS);
@@ -210,6 +260,7 @@ public class StationDwellDetector {
         }
     }
 
+    /** Resets the current station watch state, anchor coordinates, and dwell sample counters. */
     public void resetCurrentDwell() {
         watchState = WatchState.IDLE;
         currentPlaceId = null;
@@ -220,22 +271,27 @@ public class StationDwellDetector {
         anchorLng = 0.0;
     }
 
+    /** @return current {@link WatchState} */
     public WatchState getWatchState() {
         return watchState;
     }
 
+    /** @return {@code true} when state is {@link WatchState#APPROACHING} or {@link WatchState#DWELLING} */
     public boolean isStationWatchActive() {
         return watchState == WatchState.APPROACHING || watchState == WatchState.DWELLING;
     }
 
+    /** @return place ID of the station currently being watched, or empty string */
     public String getCurrentPlaceId() {
         return currentPlaceId != null ? currentPlaceId : "";
     }
 
+    /** @return display name of the station currently being watched, or empty string */
     public String getCurrentPlaceName() {
         return currentPlaceName != null ? currentPlaceName : "";
     }
 
+    /** @return epoch millisecond timestamp when stationary dwell started, or {@code -1} */
     public long getDwellStartedAtMs() {
         return dwellStartedAtMs;
     }

@@ -20,6 +20,15 @@ public final class OdometerRecalculationEngine {
         public final double beforeOdometerKm;
         public final double afterOdometerKm;
 
+        /**
+         * Creates an applied trip record snapshot.
+         *
+         * @param tripId           trip identifier
+         * @param distanceKm       applied trip distance in km
+         * @param eventTimeMs      timeline timestamp in epoch milliseconds
+         * @param beforeOdometerKm previously recorded starting odometer in km
+         * @param afterOdometerKm  previously recorded ending odometer in km
+         */
         public AppliedTripRecord(long tripId, double distanceKm, long eventTimeMs,
                                  double beforeOdometerKm, double afterOdometerKm) {
             this.tripId = tripId;
@@ -37,6 +46,14 @@ public final class OdometerRecalculationEngine {
         public final String reason;
         public final long recordedAtMs;
 
+        /**
+         * Creates a manual odometer adjustment snapshot.
+         *
+         * @param adjustmentId  adjustment record identifier
+         * @param newOdometerKm explicit odometer value set by the adjustment in km
+         * @param reason        recorded reason description
+         * @param recordedAtMs  adjustment timestamp in epoch milliseconds
+         */
         public AdjustmentRecord(long adjustmentId, double newOdometerKm, String reason, long recordedAtMs) {
             this.adjustmentId = adjustmentId;
             this.newOdometerKm = newOdometerKm;
@@ -51,6 +68,13 @@ public final class OdometerRecalculationEngine {
         public final double beforeOdometerKm;
         public final double afterOdometerKm;
 
+        /**
+         * Creates updated before/after odometer bounds for a trip.
+         *
+         * @param tripId           trip identifier
+         * @param beforeOdometerKm recomputed odometer reading before the trip in km
+         * @param afterOdometerKm  recomputed odometer reading after the trip in km
+         */
         public UpdatedTripBounds(long tripId, double beforeOdometerKm, double afterOdometerKm) {
             this.tripId = tripId;
             this.beforeOdometerKm = beforeOdometerKm;
@@ -73,10 +97,23 @@ public final class OdometerRecalculationEngine {
             this.errorMessage = errorMessage;
         }
 
+        /**
+         * Creates a successful recalculation result.
+         *
+         * @param newOdo recomputed current vehicle odometer in km
+         * @param trips  trips whose odometer bounds changed by more than 0.001 km
+         * @return safe {@link RecalculationResult}
+         */
         public static RecalculationResult success(double newOdo, List<UpdatedTripBounds> trips) {
             return new RecalculationResult(true, newOdo, trips, null);
         }
 
+        /**
+         * Creates an unsafe recalculation result carrying the validation failure reason.
+         *
+         * @param reason explanation of why recalculation failed
+         * @return unsafe {@link RecalculationResult}
+         */
         public static RecalculationResult unsafe(String reason) {
             return new RecalculationResult(false, 0.0, Collections.emptyList(), reason);
         }
@@ -117,6 +154,13 @@ public final class OdometerRecalculationEngine {
 
     private OdometerRecalculationEngine() {}
 
+    /**
+     * Checks whether an adjustment reason represents an automated trip-distance correction
+     * that should be ignored during chronological baseline replay.
+     *
+     * @param reason recorded adjustment reason string
+     * @return {@code true} if the reason starts with {@code "Trip #"} and ends with {@code "distance correction"}
+     */
     public static boolean isTripDistanceCorrectionAdjustment(String reason) {
         return reason != null && reason.startsWith("Trip #") && reason.endsWith("distance correction");
     }
@@ -190,6 +234,15 @@ public final class OdometerRecalculationEngine {
         return RecalculationResult.success(runningOdo, updates);
     }
 
+    /**
+     * Chronologically recalculates odometer bounds without throwing, returning an unsafe result
+     * if validation fails in {@link #recalculateOrThrow(double, List, List)}.
+     *
+     * @param startingOdometerKm    vehicle baseline odometer reading in km
+     * @param remainingAppliedTrips trips remaining after deletion
+     * @param adjustments           recorded manual odometer adjustments
+     * @return recalculation result indicating safety, updated current odometer, and modified trip bounds
+     */
     public static RecalculationResult recalculate(double startingOdometerKm,
                                                     List<AppliedTripRecord> remainingAppliedTrips,
                                                     List<AdjustmentRecord> adjustments) {

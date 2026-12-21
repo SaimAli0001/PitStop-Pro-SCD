@@ -37,6 +37,14 @@ public class FuelTabFragment extends Fragment {
     private TextView tvFuelEmptyRecords;
     private RecyclerView rvFuelHistory;
 
+    /**
+     * Inflates the Fuel tab fragment layout.
+     *
+     * @param inflater           the inflater used to inflate views in the fragment
+     * @param container          the optional parent view that the fragment UI will attach to
+     * @param savedInstanceState previously saved state, if any
+     * @return the inflated root view
+     */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -44,6 +52,12 @@ public class FuelTabFragment extends Fragment {
         return inflater.inflate(R.layout.fragment_records_fuel, container, false);
     }
 
+    /**
+     * Binds summary text views, economy chart, history list, and loads fuel data.
+     *
+     * @param view               the root view returned by {@link #onCreateView}
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -60,12 +74,14 @@ public class FuelTabFragment extends Fragment {
         bindData();
     }
 
+    /** Reloads fuel summary metrics, economy chart, and history cards whenever the fragment resumes. */
     @Override
     public void onResume() {
         super.onResume();
         bindData();
     }
 
+    /** Loads fuel records and economy summary asynchronously and updates the tab UI. */
     public void bindData() {
         if (!isAdded() || rvFuelHistory == null) return;
         controller.getFuelHistoryAndSummaryAsync(bundle -> {
@@ -118,6 +134,13 @@ public class FuelTabFragment extends Fragment {
         });
     }
 
+    /**
+     * Shows a confirmation dialog before deleting the specified fuel record and its linked expense.
+     *
+     * @param record the fuel record to confirm deletion for
+     * @return the displayed {@link AlertDialog}, or {@code null} if the record is null or fragment
+     *         is detached
+     */
     public AlertDialog confirmDeleteFuelRecord(FuelRecord record) {
         if (record == null || !isAdded()) return null;
         String station = record.getStationName() == null || record.getStationName().trim().isEmpty()

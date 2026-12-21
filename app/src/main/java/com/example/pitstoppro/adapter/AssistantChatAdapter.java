@@ -19,10 +19,22 @@ import java.util.List;
 public class AssistantChatAdapter extends RecyclerView.Adapter<AssistantChatAdapter.VH> {
     private final List<DiagnosticSession> sessions;
 
+    /**
+     * Creates an adapter backed by persisted diagnostic chat sessions.
+     *
+     * @param sessions the list of diagnostic sessions to display
+     */
     public AssistantChatAdapter(List<DiagnosticSession> sessions) {
         this.sessions = sessions;
     }
 
+    /**
+     * Inflates a new {@link VH} for a diagnostic session entry.
+     *
+     * @param parent   the parent ViewGroup into which the new view will be added
+     * @param viewType the view type of the new view
+     * @return a new {@link VH} wrapping the inflated layout
+     */
     @NonNull
     @Override
     public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -31,6 +43,13 @@ public class AssistantChatAdapter extends RecyclerView.Adapter<AssistantChatAdap
         return new VH(v);
     }
 
+    /**
+     * Binds the question, response, urgency badge color, optional safety warning, possible causes,
+     * and basic inspection guidance for the session at {@code position}.
+     *
+     * @param h        the view holder to populate
+     * @param position the index of the session in the backing list
+     */
     @Override
     public void onBindViewHolder(@NonNull VH h, int position) {
         DiagnosticSession s = sessions.get(position);
@@ -95,6 +114,11 @@ public class AssistantChatAdapter extends RecyclerView.Adapter<AssistantChatAdap
         }
     }
 
+    /**
+     * Returns the number of diagnostic sessions in the adapter.
+     *
+     * @return the size of the sessions list
+     */
     @Override
     public int getItemCount() {
         return sessions.size();

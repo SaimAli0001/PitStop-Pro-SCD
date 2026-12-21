@@ -21,22 +21,46 @@ import java.util.List;
 /** RecyclerView adapter for Refuelling History cards (Screen 08). */
 public class FuelRecordAdapter extends RecyclerView.Adapter<FuelRecordAdapter.ViewHolder> {
 
+    /** Listener invoked for overflow menu actions on a fuel record card. */
     public interface OnFuelRecordActionListener {
+        /**
+         * Called when the user selects Delete from a fuel record card's overflow menu.
+         *
+         * @param record the fuel record to delete
+         */
         void onDeleteFuelRecordClick(FuelRecord record);
     }
 
     private final List<FuelRecord> records;
     private final OnFuelRecordActionListener actionListener;
 
+    /**
+     * Creates an adapter for displaying fuel records without an action listener.
+     *
+     * @param records the list of fuel records to bind
+     */
     public FuelRecordAdapter(List<FuelRecord> records) {
         this(records, null);
     }
 
+    /**
+     * Creates an adapter for displaying fuel records with an optional overflow action listener.
+     *
+     * @param records        the list of fuel records to bind
+     * @param actionListener optional callback for deleting a fuel record
+     */
     public FuelRecordAdapter(List<FuelRecord> records, OnFuelRecordActionListener actionListener) {
         this.records = records;
         this.actionListener = actionListener;
     }
 
+    /**
+     * Inflates a new {@link ViewHolder} for a fuel record card.
+     *
+     * @param parent   the parent ViewGroup into which the new view will be added
+     * @param viewType the view type of the new view
+     * @return a new {@link ViewHolder} holding the inflated layout
+     */
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -45,6 +69,13 @@ public class FuelRecordAdapter extends RecyclerView.Adapter<FuelRecordAdapter.Vi
         return new ViewHolder(view);
     }
 
+    /**
+     * Binds station, cost, date/odometer, litre rate, full-tank/partial-fill economy badge, cycle
+     * note, and overflow delete menu for the fuel record at {@code position}.
+     *
+     * @param holder   the view holder to update
+     * @param position the index of the fuel record in the backing list
+     */
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         FuelRecord f = records.get(position);
@@ -102,11 +133,17 @@ public class FuelRecordAdapter extends RecyclerView.Adapter<FuelRecordAdapter.Vi
         }
     }
 
+    /**
+     * Returns the total number of fuel records in the adapter.
+     *
+     * @return the size of the records list
+     */
     @Override
     public int getItemCount() {
         return records.size();
     }
 
+    /** ViewHolder caching child views for a refuelling history card. */
     public static class ViewHolder extends RecyclerView.ViewHolder {
         final TextView tvStation;
         final TextView tvAmount;

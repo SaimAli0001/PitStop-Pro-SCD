@@ -33,6 +33,14 @@ public class MaintenanceTabFragment extends Fragment {
     private RecyclerView rvMaintenance;
     private Vehicle currentActiveVehicle;
 
+    /**
+     * Inflates the Maintenance tab fragment layout.
+     *
+     * @param inflater           the inflater used to inflate views in the fragment
+     * @param container          the optional parent view that the fragment UI will attach to
+     * @param savedInstanceState previously saved state, if any
+     * @return the inflated root view
+     */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -40,6 +48,12 @@ public class MaintenanceTabFragment extends Fragment {
         return inflater.inflate(R.layout.fragment_records_maintenance, container, false);
     }
 
+    /**
+     * Binds maintenance list views and add-schedule buttons, then loads the maintenance schedule.
+     *
+     * @param view               the root view returned by {@link #onCreateView}
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -63,12 +77,14 @@ public class MaintenanceTabFragment extends Fragment {
         bindData();
     }
 
+    /** Reloads sectioned maintenance items whenever the fragment resumes. */
     @Override
     public void onResume() {
         super.onResume();
         bindData();
     }
 
+    /** Loads maintenance items grouped into Overdue, Due Soon, and Upcoming sections. */
     public void bindData() {
         if (!isAdded() || rvMaintenance == null) return;
         controller.getMaintenanceTabBundleAsync(bundle -> {

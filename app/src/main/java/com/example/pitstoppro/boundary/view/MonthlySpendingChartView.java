@@ -23,12 +23,21 @@ import java.util.Locale;
  * Dynamic monthly spending bar chart for Expenses &amp; Analytics backed by MonthlySpendingPoint domain data.
  */
 public class MonthlySpendingChartView extends View {
+    /** Immutable display model for a single bar in {@link MonthlySpendingChartView}. */
     public static final class BarDatum {
         public final String monthLabel;
         public final String valueLabel;
         public final float valueK;
         public final boolean isLatest;
 
+        /**
+         * Creates a bar datum representing one month's spending total.
+         *
+         * @param monthLabel short X-axis month label
+         * @param valueLabel formatted label displayed above the bar
+         * @param valueK     spending value scaled in thousands of PKR
+         * @param isLatest   {@code true} to render this bar with the active highlight color
+         */
         public BarDatum(String monthLabel, String valueLabel, float valueK, boolean isLatest) {
             this.monthLabel = monthLabel;
             this.valueLabel = valueLabel;
@@ -46,16 +55,34 @@ public class MonthlySpendingChartView extends View {
 
     private final List<BarDatum> bars = new ArrayList<>();
 
+    /**
+     * Constructs a monthly spending chart view programmatically.
+     *
+     * @param context the hosting context
+     */
     public MonthlySpendingChartView(Context context) {
         super(context);
         init(context);
     }
 
+    /**
+     * Constructs a monthly spending chart view from XML attributes.
+     *
+     * @param context the hosting context
+     * @param attrs   attribute set from XML inflation
+     */
     public MonthlySpendingChartView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         init(context);
     }
 
+    /**
+     * Constructs a monthly spending chart view from XML attributes and a default style attribute.
+     *
+     * @param context      the hosting context
+     * @param attrs        attribute set from XML inflation
+     * @param defStyleAttr default style attribute in the current theme
+     */
     public MonthlySpendingChartView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         init(context);
@@ -85,6 +112,11 @@ public class MonthlySpendingChartView extends View {
         bottomTextActivePaint.setTextAlign(Paint.Align.CENTER);
     }
 
+    /**
+     * Converts and sets the latest up to six positive monthly spending points, then redraws.
+     *
+     * @param rows monthly spending aggregates to plot (cleared when null or empty)
+     */
     public void setMonthlyData(@Nullable List<MonthlySpendingPoint> rows) {
         bars.clear();
         bars.addAll(buildBarData(rows));
@@ -110,6 +142,13 @@ public class MonthlySpendingChartView extends View {
         return out;
     }
 
+    /**
+     * Formats a {@code yyyy-MM} month key into a three-letter English month abbreviation, falling
+     * back to the raw key if parsing fails or {@code "Month"} when blank.
+     *
+     * @param monthKey the month key string to format
+     * @return a short month label for chart axis display
+     */
     public static String formatMonthKey(@Nullable String monthKey) {
         if (monthKey == null || monthKey.trim().isEmpty()) return "Month";
         String[] parts = monthKey.trim().split("-");
