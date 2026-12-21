@@ -55,6 +55,8 @@ jobs:
         env:
           AI_BACKEND_BASE_URL: https://ci.example.invalid/
           AI_BACKEND_ACCESS_TOKEN: ci-test-placeholder-token
+          AI_BACKEND_RELEASE_URL: https://release.example.invalid/
+          AI_BACKEND_RELEASE_ACCESS_TOKEN: ci-release-placeholder-token
         run: ./gradlew testDebugUnitTest jacocoTestReport jacocoCoreCoverageVerification staticAnalysis assembleDebug --no-daemon --console=plain
 
       - name: Publish job summary and verify zero Checkstyle errors

@@ -62,8 +62,8 @@ All four backend settings (`AI_BACKEND_BASE_URL`, `AI_BACKEND_ACCESS_TOKEN`, `AI
 - **No real production credentials are injected into CI workflows.** Workflows pass only safe non-sensitive test placeholders:
   - `AI_BACKEND_BASE_URL: https://ci.example.invalid/`
   - `AI_BACKEND_ACCESS_TOKEN: ci-test-placeholder-token`
-  - `AI_BACKEND_RELEASE_URL: https://api.pitstoppro.invalid/`
-  - `AI_BACKEND_RELEASE_ACCESS_TOKEN: ""`
+  - `AI_BACKEND_RELEASE_URL: https://release.example.invalid/`
+  - `AI_BACKEND_RELEASE_ACCESS_TOKEN: ci-release-placeholder-token`
 - `AiApiClientAuthTest` (`870ac0c`) validates HTTPS scheme, trailing slash, parsed host, absence of legacy LAN IP `192.168.1.6`, and non-blank token — requiring no private hostname or live network access.
 - Backend values are never echoed or printed by Gradle or workflows.
 - `android-ci.yml` runs with minimal `permissions: contents: read`; `contents: write` is restricted solely to `release.yml`.
