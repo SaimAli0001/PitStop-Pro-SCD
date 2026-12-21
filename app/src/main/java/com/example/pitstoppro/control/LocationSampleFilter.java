@@ -1,5 +1,7 @@
 package com.example.pitstoppro.control;
 
+import com.example.pitstoppro.utils.GeoUtils;
+
 /**
  * Pure-Java GPS sample filter rejecting low-accuracy points (> 35m), impossible teleportation
  * jumps (> 220 km/h implied), and sub-5m GPS jitter, while computing Haversine distances.
@@ -84,11 +86,6 @@ public final class LocationSampleFilter {
     }
 
     public static double haversineKm(double lat1, double lng1, double lat2, double lng2) {
-        double dLat = Math.toRadians(lat2 - lat1);
-        double dLng = Math.toRadians(lng2 - lng1);
-        double a = Math.sin(dLat / 2.0) * Math.sin(dLat / 2.0)
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                * Math.sin(dLng / 2.0) * Math.sin(dLng / 2.0);
-        return 6371.0 * 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a));
+        return GeoUtils.haversineKm(lat1, lng1, lat2, lng2);
     }
 }
