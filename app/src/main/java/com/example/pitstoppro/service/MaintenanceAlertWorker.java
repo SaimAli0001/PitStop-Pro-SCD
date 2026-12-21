@@ -7,7 +7,7 @@ import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
 /**
- * Periodic WorkManager job evaluating vehicle odometer & calendar maintenance intervals
+ * Periodic WorkManager job evaluating vehicle odometer &amp; calendar maintenance intervals
  * and posting local notifications for newly due/overdue reminders.
  */
 public class MaintenanceAlertWorker extends Worker {

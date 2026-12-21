@@ -30,7 +30,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * SCD Trip Boundary Activity implementing Trip Route Details & Distance Correction
+ * SCD Trip Boundary Activity implementing Trip Route Details &amp; Distance Correction
  * when opened with {@link Constants#EXTRA_TRIP_ID} (or as {@link TripDetailsActivity}),
  * and Live Active Trip tracking ({@link TripsFragment}) otherwise, via {@link TripTrackingController}.
  */

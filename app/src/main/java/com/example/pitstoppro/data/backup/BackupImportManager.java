@@ -61,7 +61,7 @@ import java.util.zip.ZipException;
 import java.util.zip.ZipInputStream;
 
 /**
- * Defensive Storage Access Framework (SAF) local ZIP backup importer & full-restore coordinator.
+ * Defensive Storage Access Framework (SAF) local ZIP backup importer &amp; full-restore coordinator.
  * Validates archive integrity, schema version, path safety, foreign-key relationships, and
  * media references before replacing the Room database atomically inside a single transaction.
  */

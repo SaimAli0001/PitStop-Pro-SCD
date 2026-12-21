@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Dynamic monthly spending bar chart for Expenses & Analytics backed by MonthlySpendingPoint domain data.
+ * Dynamic monthly spending bar chart for Expenses &amp; Analytics backed by MonthlySpendingPoint domain data.
  */
 public class MonthlySpendingChartView extends View {
     public static final class BarDatum {

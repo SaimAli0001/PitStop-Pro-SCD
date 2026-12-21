@@ -211,7 +211,7 @@ public class VehicleRepository {
 
     /**
      * Resolves active vehicle selection and active-garage count with a single lightweight SQL query
-     * (no KPI/fuel/maintenance hydration) for low-latency candidate detection & notifications.
+     * (no KPI/fuel/maintenance hydration) for low-latency candidate detection &amp; notifications.
      */
     public LightweightVehicleSummary getLightweightActiveVehicleSummarySync() {
         List<VehicleEntity> entities = vehicleDao.getActiveGarageVehiclesSync();

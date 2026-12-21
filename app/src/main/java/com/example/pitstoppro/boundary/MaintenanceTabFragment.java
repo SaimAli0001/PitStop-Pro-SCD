@@ -24,7 +24,7 @@ import com.example.pitstoppro.utils.Constants;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Screen 10 - Records: Maintenance Tab fragment backed by MaintenanceController & Room. */
+/** Screen 10 - Records: Maintenance Tab fragment backed by MaintenanceController &amp; Room. */
 public class MaintenanceTabFragment extends Fragment {
     private final MaintenanceController controller = new MaintenanceController();
     private View emptyStateCard;

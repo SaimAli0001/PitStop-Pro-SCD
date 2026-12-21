@@ -14,7 +14,7 @@ import com.example.pitstoppro.utils.FormatUtils;
 
 import java.util.List;
 
-/** RecyclerView adapter for Expenses & Analytics history rows (Screen 12). */
+/** RecyclerView adapter for Expenses &amp; Analytics history rows (Screen 12). */
 public class ExpenseAdapter extends RecyclerView.Adapter<ExpenseAdapter.ViewHolder> {
 
     private final List<Expense> expenses;

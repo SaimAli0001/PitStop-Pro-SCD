@@ -8,9 +8,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Pure-Java station proximity & 5-second dwell detector.
- * Distinguishes slow station approaches (<= 7 km/h) from genuine stationary refueling stops
- * (<= 2.5 km/h across >= 3 valid GPS samples spanning >= 5s within 75m of a station),
+ * Pure-Java station proximity &amp; 5-second dwell detector.
+ * Distinguishes slow station approaches (&lt;= 7 km/h) from genuine stationary refueling stops
+ * (&lt;= 2.5 km/h across &gt;= 3 valid GPS samples spanning &gt;= 5s within 75m of a station),
  * preventing pass-by false triggers, GPS jitter/teleports, and duplicate prompts.
  */
 public class StationDwellDetector {

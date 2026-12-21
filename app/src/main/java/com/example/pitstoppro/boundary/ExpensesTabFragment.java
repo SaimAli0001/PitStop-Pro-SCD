@@ -27,7 +27,7 @@ import com.example.pitstoppro.utils.FormatUtils;
 import java.util.List;
 import java.util.Map;
 
-/** Screen 12 - Records: Expenses & Analytics Tab fragment backed by Room ExpenseRepository. */
+/** Screen 12 - Records: Expenses &amp; Analytics Tab fragment backed by Room ExpenseRepository. */
 public class ExpensesTabFragment extends Fragment {
     private final ExpenseController controller = new ExpenseController();
 

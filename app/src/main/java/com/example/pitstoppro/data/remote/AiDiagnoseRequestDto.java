@@ -2,7 +2,7 @@ package com.example.pitstoppro.data.remote;
 
 import com.google.gson.annotations.SerializedName;
 
-/** Request DTO matching FastAPI backend DiagnoseRequest schema (vehicle context excludes PII & GPS). */
+/** Request DTO matching FastAPI backend DiagnoseRequest schema (vehicle context excludes PII &amp; GPS). */
 public class AiDiagnoseRequestDto {
     @SerializedName("question")
     public String question;

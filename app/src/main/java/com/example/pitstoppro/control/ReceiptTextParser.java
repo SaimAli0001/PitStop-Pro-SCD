@@ -5,7 +5,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Pure-Java heuristic parser extracting fuel & workshop receipt fields from raw ML Kit OCR text.
+ * Pure-Java heuristic parser extracting fuel &amp; workshop receipt fields from raw ML Kit OCR text.
  * Never fabricates missing fields and computes a conservative matched-field confidence score.
  */
 public final class ReceiptTextParser {
