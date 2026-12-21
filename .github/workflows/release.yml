@@ -32,10 +32,7 @@ jobs:
         uses: android-actions/setup-android@v4.0.4
         with:
           accept-android-sdk-licenses: true
-          packages: |
-            platform-tools
-            platforms;android-37.0
-            build-tools;36.0.0
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
 
       - name: Set up Gradle caching
         uses: gradle/actions/setup-gradle@v6
@@ -66,14 +63,17 @@ jobs:
           lines = [f"## PitStop Pro SCD — Release Build Summary (`{tag}`)", ""]
 
           suites = sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"))
-          tests = failures = errors = skipped = 0
-          for path in suites:
-              root = ET.parse(path).getroot()
-              tests += int(root.attrib.get("tests", 0))
-              failures += int(root.attrib.get("failures", 0))
-              errors += int(root.attrib.get("errors", 0))
-              skipped += int(root.attrib.get("skipped", 0))
-          lines.append(f"- Unit tests: **{len(suites)} suites / {tests} tests** (fail: {failures}, err: {errors}, skip: {skipped})")
+          if not suites:
+              lines.append("- Unit tests: **Not run / reports unavailable**")
+          else:
+              tests = failures = errors = skipped = 0
+              for path in suites:
+                  root = ET.parse(path).getroot()
+                  tests += int(root.attrib.get("tests", 0))
+                  failures += int(root.attrib.get("failures", 0))
+                  errors += int(root.attrib.get("errors", 0))
+                  skipped += int(root.attrib.get("skipped", 0))
+              lines.append(f"- Unit tests: **{len(suites)} suites / {tests} tests** (fail: {failures}, err: {errors}, skip: {skipped})")
 
           core_xml = "app/build/reports/jacoco/core/jacocoCoreLogicTestReport.xml"
           if os.path.exists(core_xml):
@@ -85,17 +85,22 @@ jobs:
                       tot = cov + mis
                       pct = (100.0 * cov / tot) if tot > 0 else 0.0
                       lines.append(f"- Core {counter.attrib['type']}: **{cov}/{tot} ({pct:.2f}%)**")
+          else:
+              lines.append("- Core coverage: **Not generated**")
 
-          cs_errors = cs_warnings = 0
+          cs_errors = 0
           cs_path = "app/build/reports/checkstyle/main.xml"
           if os.path.exists(cs_path):
+              cs_warnings = 0
               for err in ET.parse(cs_path).getroot().findall("./file/error"):
                   sev = err.attrib.get("severity", "")
                   if sev == "error":
                       cs_errors += 1
                   elif sev == "warning":
                       cs_warnings += 1
-          lines.append(f"- Checkstyle: **{cs_errors} errors**, {cs_warnings} warnings")
+              lines.append(f"- Checkstyle: **{cs_errors} errors**, {cs_warnings} warnings")
+          else:
+              lines.append("- Checkstyle: **Not run**")
 
           output = "\n".join(lines) + "\n"
           print(output)

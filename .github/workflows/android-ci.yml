@@ -40,10 +40,7 @@ jobs:
         uses: android-actions/setup-android@v4.0.4
         with:
           accept-android-sdk-licenses: true
-          packages: |
-            platform-tools
-            platforms;android-37.0
-            build-tools;36.0.0
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
 
       - name: Set up Gradle caching
         uses: gradle/actions/setup-gradle@v6
@@ -75,21 +72,24 @@ jobs:
 
           # 1. Unit tests
           suites = sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"))
-          tests = failures = errors = skipped = 0
-          for path in suites:
-              root = ET.parse(path).getroot()
-              tests += int(root.attrib.get("tests", 0))
-              failures += int(root.attrib.get("failures", 0))
-              errors += int(root.attrib.get("errors", 0))
-              skipped += int(root.attrib.get("skipped", 0))
           lines.append("### Unit Tests (`testDebugUnitTest`)")
-          lines.append(f"- Suites: **{len(suites)}** | Tests: **{tests}** | Failures: **{failures}** | Errors: **{errors}** | Skipped: **{skipped}**")
+          if not suites:
+              lines.append("- **Not run / reports unavailable**")
+          else:
+              tests = failures = errors = skipped = 0
+              for path in suites:
+                  root = ET.parse(path).getroot()
+                  tests += int(root.attrib.get("tests", 0))
+                  failures += int(root.attrib.get("failures", 0))
+                  errors += int(root.attrib.get("errors", 0))
+                  skipped += int(root.attrib.get("skipped", 0))
+              lines.append(f"- Suites: **{len(suites)}** | Tests: **{tests}** | Failures: **{failures}** | Errors: **{errors}** | Skipped: **{skipped}**")
           lines.append("")
 
           # 2. JaCoCo coverage
           def read_jacoco(label, xml_path):
               if not os.path.exists(xml_path):
-                  return f"| {label} | N/A | N/A |"
+                  return f"| {label} | Not generated | Not generated |"
               root = ET.parse(xml_path).getroot()
               stats = {}
               for counter in root.findall("counter"):
@@ -99,7 +99,7 @@ jobs:
                   tot = cov + mis
                   pct = (100.0 * cov / tot) if tot > 0 else 0.0
                   stats[ctype] = f"{cov}/{tot} ({pct:.2f}%)"
-              return f"| {label} | {stats.get('LINE', 'N/A')} | {stats.get('BRANCH', 'N/A')} |"
+              return f"| {label} | {stats.get('LINE', 'Not generated')} | {stats.get('BRANCH', 'Not generated')} |"
 
           lines.append("### JaCoCo Coverage (`jacocoTestReport` & ≥ 70% Core Gate)")
           lines.append("| Scope | Line Coverage | Branch Coverage |")
@@ -110,9 +110,10 @@ jobs:
           lines.append("")
 
           # 3. Static analysis
-          cs_errors = cs_warnings = 0
+          cs_errors = 0
           cs_path = "app/build/reports/checkstyle/main.xml"
           if os.path.exists(cs_path):
+              cs_warnings = 0
               cs_root = ET.parse(cs_path).getroot()
               for err in cs_root.findall("./file/error"):
                   sev = err.attrib.get("severity", "")
@@ -120,10 +121,13 @@ jobs:
                       cs_errors += 1
                   elif sev == "warning":
                       cs_warnings += 1
+              cs_summary = f"**{cs_errors} errors**, {cs_warnings} warnings"
+          else:
+              cs_summary = "**Not run**"
 
-          pmd_total = pmd_p1 = pmd_p3 = 0
           pmd_path = "app/build/reports/pmd/main.xml"
           if os.path.exists(pmd_path):
+              pmd_total = pmd_p1 = pmd_p3 = 0
               pmd_root = ET.parse(pmd_path).getroot()
               for viol in pmd_root.findall(".//{*}violation"):
                   pmd_total += 1
@@ -132,19 +136,24 @@ jobs:
                       pmd_p1 += 1
                   elif prio == "3":
                       pmd_p3 += 1
+              pmd_summary = f"**{pmd_total} total** ({pmd_p1} P1, {pmd_p3} P3)"
+          else:
+              pmd_summary = "**Not run**"
 
-          sb_total = 0
           sb_path = "app/build/reports/spotbugs/debug.xml"
           if os.path.exists(sb_path):
               sb_root = ET.parse(sb_path).getroot()
               sb_total = len(sb_root.findall("BugInstance"))
+              sb_summary = f"**{sb_total} findings**"
+          else:
+              sb_summary = "**Not run**"
 
           lines.append("### Static Analysis (`staticAnalysis`)")
           lines.append("| Tool | Findings |")
           lines.append("|---|---|")
-          lines.append(f"| Checkstyle | **{cs_errors} errors**, {cs_warnings} warnings |")
-          lines.append(f"| PMD | **{pmd_total} total** ({pmd_p1} P1, {pmd_p3} P3) |")
-          lines.append(f"| SpotBugs | **{sb_total} findings** |")
+          lines.append(f"| Checkstyle | {cs_summary} |")
+          lines.append(f"| PMD | {pmd_summary} |")
+          lines.append(f"| SpotBugs | {sb_summary} |")
           lines.append("")
 
           # 4. Debug APK checksum
