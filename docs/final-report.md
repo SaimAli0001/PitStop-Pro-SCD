@@ -207,14 +207,14 @@ Phase D established automated GitHub Actions pipelines using least-privilege per
 flowchart TD
     P["Push (integration/main/feature/release)<br/>or PR (integration/main) or manual"] --> CI["android-ci.yml (contents: read)"]
     CI --> S1["Checkout v7 · JDK 21 · SDK 37 · Gradle Cache"]
-    S1 --> S2["testDebugUnitTest · jacocoTestReport<br/>jacocoCoreCoverageVerification (>=70%)<br/>staticAnalysis · verifyJavadocCompleteness*<br/>generateDebugJavadoc* · assembleDebug"]
+    S1 --> S2["testDebugUnitTest · jacocoTestReport<br/>jacocoCoreCoverageVerification (>=70%)<br/>staticAnalysis · verifyJavadocCompleteness<br/>generateDebugJavadoc · assembleDebug"]
     S2 --> S3["Summary & 0 Checkstyle Errors"]
-    S3 --> A1["pitstop-pro-debug-apk (30d)<br/>pitstop-pro-javadoc* (14d)<br/>pitstop-pro-quality-reports (14d)"]
+    S3 --> A1["pitstop-pro-debug-apk (30d)<br/>pitstop-pro-javadoc (14d)<br/>pitstop-pro-quality-reports (14d)"]
     TAG["Tag push v*.*.*"] --> REL["release.yml (contents: write)"]
     REL --> R1["Same gates + assembleRelease<br/>SHA256SUMS.txt + GitHub Release"]
 ```
 
-*Figure 2 — GitHub Actions Android CI and tag-triggered release pipeline (asterisk marks Phase E additions pending first remote push).*
+*Figure 2 — GitHub Actions Android CI and tag-triggered release pipeline (verified remotely in Phase D Run #3 and Phase E Run #7).*
 
 ### 6.1 Quality Gates, Artifacts, and Live CI Evidence
 
@@ -222,15 +222,19 @@ flowchart TD
 
 | Gate / Artifact | Enforcement / Retention | Verified Status |
 |---|---|---|
-| `testDebugUnitTest` | Hard fail on any failure/error | `37 / 225` passing locally & Phase D CI |
-| `jacocoCoreCoverageVerification` | Hard fail if core `LINE` ratio `< 0.70` | **Passed** (`82.32%` core line) |
-| `staticAnalysis` + Checkstyle errors | Tasks must run; hard fail if Checkstyle errors `> 0` | **Passed** (`0` errors, `91` warnings) |
-| `verifyJavadocCompleteness` & `generateDebugJavadoc` | Hard fail on missing public type/ctor/method or doclint error | **Passed locally** (`0` violations, `294` HTML pages); *remote run pending push* |
-| `pitstop-pro-debug-apk` | Uploaded on success (`30` days) | Configured in passing Phase D run |
-| `pitstop-pro-quality-reports` | Uploaded `if: always()` (`14` days) | Configured in passing Phase D run |
-| `pitstop-pro-javadoc` | Uploaded on success (`14` days) | Added in Phase E (`a3fc691`); *remote run pending push* |
+| `testDebugUnitTest` | Hard fail on any failure/error | **Passed** remotely (Run #3 & Run #7); local count: `37 / 225` passing |
+| `jacocoCoreCoverageVerification` | Hard fail if core `LINE` ratio `< 0.70` | **Passed** remotely (Run #3 & Run #7); local ratio: `82.32%` core line |
+| `staticAnalysis` + Checkstyle errors | Tasks must run; hard fail if Checkstyle errors `> 0` | **Passed** remotely (Run #3 & Run #7); local: `0` errors, `91` warnings |
+| `verifyJavadocCompleteness` & `generateDebugJavadoc` | Hard fail on missing public type/ctor/method or doclint error | **Passed** remotely (**Phase E Run #7**); local: `0` violations, `294` HTML pages |
+| `pitstop-pro-debug-apk` | Uploaded on success (`30` days) | **Confirmed uploaded** in Phase E Run #7 (also configured in Run #3) |
+| `pitstop-pro-quality-reports` | Uploaded `if: always()` (`14` days) | **Confirmed uploaded** in Phase E Run #7 (also configured in Run #3) |
+| `pitstop-pro-javadoc` | Uploaded on success (`14` days) | **Confirmed uploaded** in Phase E Run #7 |
 
-**Verified live Phase D CI run:** [actions/runs/50754864415](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/50754864415) passed on PR #13 prior to merge into `integration/progressive-import` (`1a3db08`). *(Note: raw GitHub Actions web logs and artifact zip contents cannot be fetched unauthenticated from this local shell because the repository is private.)* The new Phase E CI steps (`verifyJavadocCompleteness`, `generateDebugJavadoc`, `pitstop-pro-javadoc`) are verified locally and have **not yet run remotely** because `feature/scd-phase-e-delivery` has not been pushed.
+**Verified live GitHub Actions runs (distinct Phase D and Phase E milestones):**
+- **Phase D — Android CI Run #3:** [actions/runs/50754864415](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/50754864415) passed on PR #13 prior to merge into `integration/progressive-import` (`1a3db08`).
+- **Phase E — Android CI Run #7:** [actions/runs/50766413211](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/50766413211) passed on PR #14 (`feature/scd-phase-e-delivery`, commit `ecc1d26b88bbe61a35f5c8d47c69580c0b187b5f`). All steps passed, including unit tests, coverage gate, static analysis, `verifyJavadocCompleteness`, `generateDebugJavadoc`, `assembleDebug`, and artifact uploads. Confirmed remote artifacts: `pitstop-pro-debug-apk`, `pitstop-pro-javadoc`, and `pitstop-pro-quality-reports`.
+
+*(Note: exact numeric counts listed in Table 8 and Sections 4–5 remain **local verification measurements**. Raw GitHub Actions web logs and downloadable artifact zip contents cannot be fetched unauthenticated from this local shell because the repository is private.)*
 
 **Security posture:** Real AI backend tokens are never committed or injected into CI jobs; both workflows pass reserved `.invalid` HTTPS URLs and dummy placeholder tokens (`https://ci.example.invalid/`, `ci-test-placeholder-token`, `https://release.example.invalid/`, `ci-release-placeholder-token`) so downloadable APKs never leak production credentials.
 
@@ -282,4 +286,4 @@ All attribution below is derived strictly from verified Git commit authorship an
 
 ## 9. Conclusion
 
-PitStop Pro SCD delivers a working, local-first Android vehicle-ownership companion that satisfies the core SE321 engineering progression across Phases A–E: clean **EBC architecture** with seven verified design patterns, explicit runtime contracts and typed exceptions, **`37` passing test suites (`225` tests)** with **`82.32%` core-logic line coverage**, automated **Checkstyle / PMD / SpotBugs** static analysis with three isolated behavior-preserving refactorings, **`0` missing public types/constructors/methods** under a strict AST Javadoc gate with `294` generated HTML API pages, and automated **GitHub Actions CI/CD** verified remotely on Phase D Run `#50754864415`. Remaining limitations — external AI backend hosting, deferred concurrency/UI debt, unpushed Phase E CI additions, APK-vs-JAR platform adaptation, and pending `v1.0.0` tagging/release — are disclosed transparently so the project can proceed cleanly to final viva evaluation and release publication.
+PitStop Pro SCD delivers a working, local-first Android vehicle-ownership companion that satisfies the core SE321 engineering progression across Phases A–E: clean **EBC architecture** with seven verified design patterns, explicit runtime contracts and typed exceptions, **`37` passing test suites (`225` tests, local)** with **`82.32%` core-logic line coverage (local)**, automated **Checkstyle / PMD / SpotBugs** static analysis with three isolated behavior-preserving refactorings, **`0` missing public types/constructors/methods (local)** under a strict AST Javadoc gate with `294` generated HTML API pages, and automated **GitHub Actions CI/CD** verified remotely on **Phase D Run #3 (`#50754864415`)** and **Phase E Run #7 (`#50766413211`, PR #14, `ecc1d26`)** with all three artifacts (`pitstop-pro-debug-apk`, `pitstop-pro-javadoc`, `pitstop-pro-quality-reports`) confirmed uploaded. Remaining limitations — external AI backend hosting, deferred concurrency/UI debt, APK-vs-JAR platform adaptation, and pending `v1.0.0` tagging/release — are disclosed transparently so the project can proceed cleanly to final viva evaluation and release publication.
