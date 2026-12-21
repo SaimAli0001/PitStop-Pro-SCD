@@ -1,5 +1,8 @@
 package com.example.pitstoppro.control;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -30,6 +33,52 @@ public final class ReceiptTextParser {
     private static final Pattern PRICE_PATTERN = Pattern.compile(
             "(?i)(?:rate|unit\\s*price|price\\s*/?\\s*l(?:tr|itre)?|rs\\s*/\\s*l|@)\\s*[:\\-]?\\s*(?:rs\\.?|pkr)?\\s*([0-9]+(?:\\.[0-9]{1,2})?)"
     );
+
+    private static final Pattern PRICE_PER_LITRE_SUFFIX_PATTERN = Pattern.compile(
+            "(?i)(?:(?:rs\\.?|pkr)\\s*)?([0-9]+(?:\\.[0-9]{1,2})?)\\s*(?:(?:rs\\.?|pkr)\\s*)?/\\s*(?:lit(?:re|er)s?|ltrs?|l)\\b"
+    );
+
+    private static final Pattern STANDALONE_RATE_LABEL_PATTERN = Pattern.compile(
+            "(?i)^\\s*(?:rate|unit\\s*price|price\\s*/?\\s*l(?:tr|itre)?|rs\\s*/\\s*l)\\s*[:\\-]?\\s*$"
+    );
+
+    private static final Pattern STANDALONE_PRICE_VALUE_PATTERN = Pattern.compile(
+            "(?i)^\\s*(?:rs\\.?|pkr)?\\s*([0-9]+(?:\\.[0-9]{1,2})?)\\s*(?:(?:rs\\.?|pkr)?\\s*(?:/\\s*(?:lit(?:re|er)s?|ltrs?|l))?)?\\s*$"
+    );
+
+    /** Recognized OCR text line with bounding-box coordinates for multi-column row reconstruction. */
+    public static final class PositionedLine {
+        public final String text;
+        public final int left;
+        public final int top;
+        public final int right;
+        public final int bottom;
+
+        /**
+         * Creates a positioned OCR text line.
+         *
+         * @param text   recognized line text
+         * @param left   bounding-box left coordinate in pixels
+         * @param top    bounding-box top coordinate in pixels
+         * @param right  bounding-box right coordinate in pixels
+         * @param bottom bounding-box bottom coordinate in pixels
+         */
+        public PositionedLine(String text, int left, int top, int right, int bottom) {
+            this.text = text == null ? "" : text;
+            this.left = left;
+            this.top = top;
+            this.right = right;
+            this.bottom = bottom;
+        }
+
+        private double centerY() {
+            return (top + bottom) / 2.0;
+        }
+
+        private int height() {
+            return Math.max(1, bottom - top);
+        }
+    }
 
     private static final Pattern LITRES_LABEL_PATTERN = Pattern.compile(
             "(?i)(?:qty|volume|vol|lit(?:re|er)s?|ltrs?)\\s*[:\\-]?\\s*([0-9]+(?:\\.[0-9]{1,3})?)"
@@ -74,6 +123,64 @@ public final class ReceiptTextParser {
     }
 
     private ReceiptTextParser() {}
+
+    /**
+     * Reconstructs visually aligned horizontal rows from positioned OCR lines so multi-column receipts
+     * keep labels paired with their corresponding right-column values before regex parsing.
+     *
+     * @param lines positioned OCR lines with bounding-box coordinates
+     * @return newline-separated text with same-row columns ordered left-to-right, or empty string if none
+     */
+    public static String reconstructVisualLines(List<PositionedLine> lines) {
+        if (lines == null || lines.isEmpty()) {
+            return "";
+        }
+        List<PositionedLine> valid = new ArrayList<>();
+        for (PositionedLine line : lines) {
+            if (line != null && !line.text.trim().isEmpty()) {
+                valid.add(line);
+            }
+        }
+        if (valid.isEmpty()) {
+            return "";
+        }
+
+        valid.sort(Comparator.comparingDouble(PositionedLine::centerY)
+                .thenComparingInt(l -> l.left));
+
+        List<List<PositionedLine>> rows = new ArrayList<>();
+        for (PositionedLine candidate : valid) {
+            if (rows.isEmpty()) {
+                rows.add(createRow(candidate));
+                continue;
+            }
+            List<PositionedLine> currentRow = rows.get(rows.size() - 1);
+            PositionedLine anchor = currentRow.get(0);
+            int minHeight = Math.min(anchor.height(), candidate.height());
+            double tolerance = Math.max(minHeight * 0.55, 8.0);
+            if (Math.abs(candidate.centerY() - anchor.centerY()) <= tolerance) {
+                currentRow.add(candidate);
+            } else {
+                rows.add(createRow(candidate));
+            }
+        }
+
+        StringBuilder result = new StringBuilder();
+        for (int r = 0; r < rows.size(); r++) {
+            List<PositionedLine> row = rows.get(r);
+            row.sort(Comparator.comparingInt(l -> l.left));
+            if (r > 0) {
+                result.append('\n');
+            }
+            for (int c = 0; c < row.size(); c++) {
+                if (c > 0) {
+                    result.append(' ');
+                }
+                result.append(row.get(c).text.trim());
+            }
+        }
+        return result.toString();
+    }
 
     /**
      * Parses raw ML Kit OCR text into structured fuel/workshop receipt fields using conservative regex heuristics.
@@ -160,16 +267,59 @@ public final class ReceiptTextParser {
     }
 
     private static String extractPricePerLitre(String[] lines) {
+        // Tier 1: inline labelled rate (e.g., "Rate: Rs 265.00", "Price/L: 301.00", "@ 275.50").
         for (String line : lines) {
             Matcher m = PRICE_PATTERN.matcher(line);
             if (m.find()) {
                 double val = parseSanitized(m.group(1));
-                if (val >= 40.0 && val <= 1000.0) {
+                if (isValidPricePerLitre(val)) {
                     return formatAmount(val);
                 }
             }
         }
+
+        // Tier 2: explicit per-litre rate suffix (e.g., "PKR 301.00 / L", "280.50/Ltr").
+        // Requires "/" so plain volume lines such as "10.00 L" never match.
+        for (String line : lines) {
+            Matcher m = PRICE_PER_LITRE_SUFFIX_PATTERN.matcher(line);
+            if (m.find()) {
+                double val = parseSanitized(m.group(1));
+                if (isValidPricePerLitre(val)) {
+                    return formatAmount(val);
+                }
+            }
+        }
+
+        // Tier 3: standalone rate label followed immediately by the next non-blank price line.
+        for (int i = 0; i < lines.length; i++) {
+            if (!STANDALONE_RATE_LABEL_PATTERN.matcher(lines[i]).matches()) {
+                continue;
+            }
+            int nextIndex = i + 1;
+            while (nextIndex < lines.length && lines[nextIndex].trim().isEmpty()) {
+                nextIndex++;
+            }
+            if (nextIndex < lines.length) {
+                Matcher valMatcher = STANDALONE_PRICE_VALUE_PATTERN.matcher(lines[nextIndex]);
+                if (valMatcher.matches()) {
+                    double val = parseSanitized(valMatcher.group(1));
+                    if (isValidPricePerLitre(val)) {
+                        return formatAmount(val);
+                    }
+                }
+            }
+        }
         return "";
+    }
+
+    private static List<PositionedLine> createRow(PositionedLine first) {
+        List<PositionedLine> row = new ArrayList<>();
+        row.add(first);
+        return row;
+    }
+
+    private static boolean isValidPricePerLitre(double val) {
+        return val >= 40.0 && val <= 1000.0;
     }
 
     private static String extractLitres(String[] lines) {
