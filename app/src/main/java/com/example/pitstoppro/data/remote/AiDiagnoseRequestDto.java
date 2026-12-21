@@ -2,7 +2,7 @@ package com.example.pitstoppro.data.remote;
 
 import com.google.gson.annotations.SerializedName;
 
-/** Request DTO matching FastAPI backend DiagnoseRequest schema (vehicle context excludes PII & GPS). */
+/** Request DTO matching FastAPI backend DiagnoseRequest schema (vehicle context excludes PII &amp; GPS). */
 public class AiDiagnoseRequestDto {
     @SerializedName("question")
     public String question;
@@ -10,13 +10,21 @@ public class AiDiagnoseRequestDto {
     @SerializedName("vehicle_context")
     public VehicleContextDto vehicleContext;
 
+    /** Creates an empty request DTO for deserialization or field-by-field population. */
     public AiDiagnoseRequestDto() {}
 
+    /**
+     * Creates a diagnostic request DTO with the user's question and sanitized vehicle context.
+     *
+     * @param question diagnostic question text
+     * @param vehicleContext non-PII active vehicle summary sent to the backend
+     */
     public AiDiagnoseRequestDto(String question, VehicleContextDto vehicleContext) {
         this.question = question;
         this.vehicleContext = vehicleContext;
     }
 
+    /** Sanitized active-vehicle context sent to the FastAPI AI backend (excludes PII and GPS coordinates). */
     public static class VehicleContextDto {
         @SerializedName("make")
         public String make;

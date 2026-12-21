@@ -27,7 +27,7 @@ import com.example.pitstoppro.utils.FormatUtils;
 import java.util.List;
 import java.util.Map;
 
-/** Screen 12 - Records: Expenses & Analytics Tab fragment backed by Room ExpenseRepository. */
+/** Screen 12 - Records: Expenses &amp; Analytics Tab fragment backed by Room ExpenseRepository. */
 public class ExpensesTabFragment extends Fragment {
     private final ExpenseController controller = new ExpenseController();
 
@@ -50,6 +50,14 @@ public class ExpensesTabFragment extends Fragment {
     private String selectedFilter = "All";
     private String searchQuery = "";
 
+    /**
+     * Inflates the Expenses &amp; Analytics tab fragment layout.
+     *
+     * @param inflater           the inflater used to inflate views in the fragment
+     * @param container          the optional parent view that the fragment UI will attach to
+     * @param savedInstanceState previously saved state, if any
+     * @return the inflated root view
+     */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -57,6 +65,12 @@ public class ExpensesTabFragment extends Fragment {
         return inflater.inflate(R.layout.fragment_records_expenses, container, false);
     }
 
+    /**
+     * Binds summary views, filter chips, chart, search text watcher, and loads initial expense data.
+     *
+     * @param view               the root view returned by {@link #onCreateView}
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -104,17 +118,24 @@ public class ExpensesTabFragment extends Fragment {
         bindData();
     }
 
+    /** Reloads expense totals, chart data, and filtered list items whenever the fragment resumes. */
     @Override
     public void onResume() {
         super.onResume();
         bindData();
     }
 
+    /**
+     * Updates the search filter string and rebinds the expense list.
+     *
+     * @param query search text to filter expenses by (null treated as empty)
+     */
     public void setSearchQuery(String query) {
         this.searchQuery = query == null ? "" : query.trim();
         bindData();
     }
 
+    /** Loads category totals, monthly chart bars, and filtered expenses into the tab UI. */
     public void bindData() {
         if (!isAdded() || rvExpenses == null) return;
         controller.getExpensesTabBundleAsync(selectedFilter, searchQuery, bundle -> {

@@ -41,6 +41,14 @@ public class AssistantFragment extends Fragment {
     private View btnSend;
     private boolean isSending = false;
 
+    /**
+     * Inflates the AI Care Assistant fragment layout.
+     *
+     * @param inflater           the inflater used to inflate views in the fragment
+     * @param container          the optional parent view that the fragment UI will attach to
+     * @param savedInstanceState previously saved state, if any
+     * @return the inflated root view
+     */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -48,6 +56,13 @@ public class AssistantFragment extends Fragment {
         return inflater.inflate(R.layout.fragment_assistant, container, false);
     }
 
+    /**
+     * Initializes UI controls, prompt suggestion chips, IME send handling, vehicle context, and
+     * backend health status.
+     *
+     * @param view               the root view returned by {@link #onCreateView}
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -82,6 +97,7 @@ public class AssistantFragment extends Fragment {
         refreshBackendHealth();
     }
 
+    /** Refreshes the active vehicle context and backend health badge whenever the fragment resumes. */
     @Override
     public void onResume() {
         super.onResume();
@@ -110,6 +126,7 @@ public class AssistantFragment extends Fragment {
         });
     }
 
+    /** Loads the active vehicle context and persisted diagnostic sessions into the chat list. */
     public void bindVehicleContext() {
         if (!isAdded() || tvContext == null) return;
         controller.getAssistantContextAsync(bundle -> {

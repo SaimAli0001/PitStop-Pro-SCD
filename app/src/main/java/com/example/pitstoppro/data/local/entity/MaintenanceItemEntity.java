@@ -8,6 +8,11 @@ import androidx.room.PrimaryKey;
 
 import com.example.pitstoppro.entity.MaintenanceStatus;
 
+/**
+ * Room entity mapping table {@code maintenance_items}, storing configurable kilometre- and/or
+ * date-based service schedules, alert thresholds, and cached {@link MaintenanceStatus}.
+ * Cascades on delete of the owning {@link VehicleEntity}.
+ */
 @Entity(
         tableName = "maintenance_items",
         foreignKeys = @ForeignKey(

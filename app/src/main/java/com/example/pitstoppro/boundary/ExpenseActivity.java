@@ -202,10 +202,19 @@ public class ExpenseActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Returns the controller handling receipt draft persistence and expense operations.
+     *
+     * @return the {@link ExpenseController} instance
+     */
     public ExpenseController getExpenseController() {
         return expenseController;
     }
 
+    /**
+     * Starts receipt capture directly when in scanner mode, or launches a new scanner instance of
+     * {@link ExpenseActivity} when currently in expense list mode.
+     */
     public void captureReceipt() {
         if (expenseListMode) {
             startActivity(new Intent(this, ExpenseActivity.class));
@@ -214,6 +223,19 @@ public class ExpenseActivity extends AppCompatActivity {
         startCameraFlow();
     }
 
+    /**
+     * Persists a general expense via {@link ExpenseController}, refreshes the expense list if
+     * hosted, and invokes {@code onDone} on completion.
+     *
+     * @param vehicleId   ID of the vehicle owning the expense
+     * @param category    expense category label
+     * @param description expense description text
+     * @param amountPkr   expense amount in PKR
+     * @param dateLabel   display date label
+     * @param receiptId   optional linked receipt ID
+     * @param receiptUri  optional linked receipt image path or URI
+     * @param onDone      optional callback invoked after saving
+     */
     public void confirmExpense(long vehicleId, String category, String description,
                                double amountPkr, String dateLabel, Long receiptId,
                                String receiptUri, Runnable onDone) {
@@ -225,6 +247,7 @@ public class ExpenseActivity extends AppCompatActivity {
                 });
     }
 
+    /** Rebinds the hosted {@link ExpensesTabFragment} if this activity is in list mode and active. */
     public void displayExpenses() {
         if (isFinishing() || isDestroyed()) return;
         Fragment f = getSupportFragmentManager().findFragmentByTag(TAG_EXPENSE_FRAGMENT);

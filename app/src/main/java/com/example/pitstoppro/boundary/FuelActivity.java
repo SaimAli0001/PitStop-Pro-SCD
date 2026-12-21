@@ -302,10 +302,23 @@ public class FuelActivity extends AppCompatActivity {
         recalculateLitres();
     }
 
+    /**
+     * Returns the controller backing fuel validation, price lookup, and persistence.
+     *
+     * @return the {@link FuelController} instance
+     */
     public FuelController getFuelController() {
         return controller;
     }
 
+    /**
+     * Launches {@link FuelActivity} pre-populated with petrol station prompt context.
+     *
+     * @param stationName       optional detected petrol station name
+     * @param placeId           optional place identifier for prompt deduplication/snoozing
+     * @param vehicleId         optional suggested vehicle ID (ignored when {@code <= 0})
+     * @param targetStationDbId optional local station database ID (ignored when {@code <= 0})
+     */
     public void showStationPrompt(String stationName, String placeId, long vehicleId, long targetStationDbId) {
         Intent intent = new Intent(this, FuelActivity.class);
         intent.putExtra(Constants.EXTRA_FROM_STATION_PROMPT, true);
@@ -324,6 +337,20 @@ public class FuelActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
+    /**
+     * Validates and saves a fuel entry via {@link FuelController}, then refreshes mileage display
+     * and invokes {@code onDone}.
+     *
+     * @param vehicleId     ID of the refuelled vehicle
+     * @param amountPkr     total amount paid in PKR
+     * @param pricePerLitre fuel rate in PKR per litre
+     * @param odometerKm    odometer reading at refuelling in kilometres
+     * @param isFullTank    {@code true} if the tank was filled to full
+     * @param fuelGrade     fuel grade label
+     * @param stationName   station name text
+     * @param dateLabel     display date label
+     * @param onDone        optional callback invoked after saving completes
+     */
     public void submitFuel(long vehicleId, double amountPkr, double pricePerLitre,
                            double odometerKm, boolean isFullTank, String fuelGrade,
                            String stationName, String dateLabel, Runnable onDone) {
@@ -336,6 +363,7 @@ public class FuelActivity extends AppCompatActivity {
                 });
     }
 
+    /** Rebinds the hosted {@link FuelTabFragment} if this activity is in fuel list mode and active. */
     public void displayMileage() {
         if (isFinishing() || isDestroyed()) return;
         Fragment f = getSupportFragmentManager().findFragmentByTag(TAG_FUEL_FRAGMENT);
@@ -380,10 +408,20 @@ public class FuelActivity extends AppCompatActivity {
                 .show();
     }
 
+    /**
+     * Selects the given vehicle as the target for the current fuel entry as a user-triggered choice.
+     *
+     * @param chosen the vehicle selected by the user
+     */
     public void selectVehicleForFuelEntry(Vehicle chosen) {
         applySelectedVehicle(chosen, true);
     }
 
+    /**
+     * Returns the vehicle currently selected for this fuel entry, or {@code null} if none is chosen.
+     *
+     * @return the selected {@link Vehicle}, or {@code null}
+     */
     public Vehicle getSelectedVehicle() {
         return activeVehicle;
     }
@@ -419,6 +457,14 @@ public class FuelActivity extends AppCompatActivity {
         updateStationPrefillBanner();
     }
 
+    /**
+     * Fetches the latest notified fuel price for the currently selected grade and applies it to the
+     * UI when the request is still the latest in flight.
+     *
+     * @param forceRefresh               {@code true} to bypass cached rate data
+     * @param fromExplicitFuelTypeChange {@code true} when triggered by changing the fuel grade
+     * @param fromManualRefreshButton    {@code true} when triggered by the refresh button
+     */
     public void fetchFuelPriceForCurrentSelection(boolean forceRefresh,
                                                   boolean fromExplicitFuelTypeChange,
                                                   boolean fromManualRefreshButton) {
@@ -444,6 +490,14 @@ public class FuelActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Applies fetched fuel price metadata to the UI and updates or prompts to overwrite the
+     * price-per-litre field depending on whether the user manually edited the price.
+     *
+     * @param info                       the resolved {@link FuelPriceInfo} to display
+     * @param fromExplicitFuelTypeChange {@code true} when triggered by changing the fuel grade
+     * @param fromManualRefreshButton    {@code true} when triggered by the refresh button
+     */
     @VisibleForTesting
     public void applyPriceInfoForUi(FuelPriceInfo info,
                                       boolean fromExplicitFuelTypeChange,
@@ -534,10 +588,20 @@ public class FuelActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Indicates whether the user has manually modified the price-per-litre input field.
+     *
+     * @return {@code true} if the price field holds a user-entered value
+     */
     public boolean isUserEditedPrice() {
         return userEditedPrice;
     }
 
+    /**
+     * Returns the most recently applied {@link FuelPriceInfo}, or {@code null} if none has been set.
+     *
+     * @return the latest fuel price info
+     */
     public FuelPriceInfo getLatestPriceInfo() {
         return latestPriceInfo;
     }

@@ -65,11 +65,17 @@ public final class NotificationHelper {
     private static volatile int sLastAutoDrivePromptNotifId = AUTO_DRIVE_PROMPT_NOTIFICATION_BASE_ID;
     private static volatile NotificationDispatchSink sMaintenanceDispatchObserver;
 
+    /**
+     * Installs an optional test observer notified after each maintenance reminder notification is posted.
+     *
+     * @param observer dispatch sink to invoke, or {@code null} to clear
+     */
     @VisibleForTesting
     public static void setMaintenanceDispatchObserverForTesting(NotificationDispatchSink observer) {
         sMaintenanceDispatchObserver = observer;
     }
 
+    /** Diagnostic snapshot reporting whether an Android notification channel is created and enabled. */
     public static final class ChannelHealth {
         public final boolean permissionGranted;
         public final boolean appNotificationsEnabled;
@@ -78,6 +84,16 @@ public final class NotificationHelper {
         public final boolean channelEnabled;
         public final String statusSummary;
 
+        /**
+         * Creates a notification channel health snapshot.
+         *
+         * @param permissionGranted whether {@code POST_NOTIFICATIONS} is granted (always {@code true} pre-API 33)
+         * @param appNotificationsEnabled whether app-level notifications are enabled by the user
+         * @param channelExists whether the queried channel exists
+         * @param channelImportance Android importance level of the channel
+         * @param channelEnabled whether the channel importance is not {@code IMPORTANCE_NONE}
+         * @param statusSummary human-readable status summary
+         */
         public ChannelHealth(boolean permissionGranted, boolean appNotificationsEnabled,
                              boolean channelExists, int channelImportance,
                              boolean channelEnabled, String statusSummary) {
@@ -90,6 +106,7 @@ public final class NotificationHelper {
         }
     }
 
+    /** Outcome returned when attempting to post a system notification. */
     public static final class NotificationPostResult {
         public final boolean posted;
         public final int notificationId;
@@ -98,6 +115,16 @@ public final class NotificationHelper {
         public final String channelState;
         public final String failureReason;
 
+        /**
+         * Creates a notification posting outcome record.
+         *
+         * @param posted whether the notification was dispatched successfully
+         * @param notificationId notification ID targeted or posted
+         * @param channelId notification channel ID used
+         * @param permissionGranted whether notification permission was granted
+         * @param channelState human-readable channel state label
+         * @param failureReason failure reason when {@code posted} is {@code false} ({@code null} normalized to empty)
+         */
         public NotificationPostResult(boolean posted, int notificationId, String channelId,
                                       boolean permissionGranted, String channelState,
                                       String failureReason) {
@@ -110,17 +137,39 @@ public final class NotificationHelper {
         }
     }
 
+    /** Abstraction allowing unit tests to intercept notification dispatches without posting to Android. */
     public interface NotificationDispatchSink {
+        /**
+         * Receives a notification dispatch request.
+         *
+         * @param notificationId target notification ID
+         * @param channelId notification channel ID
+         * @param title notification title text
+         * @param message notification body text
+         * @param actions action button labels associated with the notification
+         */
         void notify(int notificationId, String channelId, String title, String message, String[] actions);
     }
 
     private NotificationHelper() {}
 
+    /**
+     * Computes a deterministic notification ID for an auto-drive candidate prompt within the
+     * {@link #AUTO_DRIVE_PROMPT_NOTIFICATION_BASE_ID} range.
+     *
+     * @param tripId candidate trip ID
+     * @return notification ID mapped modulo 500
+     */
     public static int getAutoDrivePromptNotificationId(long tripId) {
         long safe = Math.abs(tripId);
         return AUTO_DRIVE_PROMPT_NOTIFICATION_BASE_ID + (int) (safe % 500L);
     }
 
+    /**
+     * Creates all PitStop Pro notification channels on Android 8.0+ (API 26+) if not already present.
+     *
+     * @param context Android context used to access {@link NotificationManager}
+     */
     public static void ensureChannels(Context context) {
         if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = context.getSystemService(NotificationManager.class);
@@ -161,14 +210,34 @@ public final class NotificationHelper {
         nm.createNotificationChannel(maintAlerts);
     }
 
+    /**
+     * Inspects permission and channel readiness for {@link #CHANNEL_AUTO_DRIVE_PROMPT}.
+     *
+     * @param context Android context
+     * @return diagnostic {@link ChannelHealth} snapshot
+     */
     public static ChannelHealth inspectAutoDriveChannel(Context context) {
         return inspectChannelHealth(context, CHANNEL_AUTO_DRIVE_PROMPT);
     }
 
+    /**
+     * Inspects permission and channel readiness for {@link #CHANNEL_STATION_PROMPT}.
+     *
+     * @param context Android context
+     * @return diagnostic {@link ChannelHealth} snapshot
+     */
     public static ChannelHealth inspectStationPromptChannel(Context context) {
         return inspectChannelHealth(context, CHANNEL_STATION_PROMPT);
     }
 
+    /**
+     * Ensures channels exist and inspects permission, app-level toggle, and channel importance
+     * for the given channel ID.
+     *
+     * @param context Android context
+     * @param channelId target notification channel ID
+     * @return diagnostic {@link ChannelHealth} snapshot describing readiness
+     */
     public static ChannelHealth inspectChannelHealth(Context context, String channelId) {
         if (context == null) {
             return new ChannelHealth(false, false, false, 0, false, "No Context");
@@ -208,6 +277,14 @@ public final class NotificationHelper {
         return new ChannelHealth(permGranted, appEnabled, true, importance, chEnabled, summary);
     }
 
+    /**
+     * Formats the auto-drive confirmation prompt body according to whether multiple non-archived
+     * vehicles require explicit user selection.
+     *
+     * @param suggestedVehicleName optional suggested vehicle display name
+     * @param nonArchivedVehicleCount count of active (non-archived) vehicles in the garage
+     * @return prompt message string
+     */
     public static String buildAutoDrivePromptMessage(String suggestedVehicleName, int nonArchivedVehicleCount) {
         if (VehicleAssociationPolicy.requiresExplicitVehicleSelection(nonArchivedVehicleCount)) {
             if (suggestedVehicleName != null && !suggestedVehicleName.trim().isEmpty()) {
@@ -219,6 +296,17 @@ public final class NotificationHelper {
         return AUTO_DRIVE_PROMPT_MESSAGE;
     }
 
+    /**
+     * Validates notification preconditions and dispatches a single-vehicle auto-drive prompt to {@code sink}.
+     *
+     * @param tripId positive candidate trip ID
+     * @param permissionGranted whether {@code POST_NOTIFICATIONS} is granted
+     * @param appNotificationsEnabled whether app notifications are enabled
+     * @param channelEnabled whether the prompt channel is enabled
+     * @param channelImportance Android importance level of the channel
+     * @param sink dispatch target receiving the notification payload
+     * @return outcome describing whether the prompt was posted or why it was blocked
+     */
     public static NotificationPostResult dispatchAutoDrivePrompt(
             long tripId,
             boolean permissionGranted,
@@ -231,6 +319,20 @@ public final class NotificationHelper {
                 channelEnabled, channelImportance, sink);
     }
 
+    /**
+     * Validates notification preconditions, records diagnostics, and dispatches an auto-drive
+     * candidate confirmation prompt (single- or multi-vehicle) to {@code sink}.
+     *
+     * @param tripId positive candidate trip ID
+     * @param suggestedVehicleName optional suggested vehicle name for multi-vehicle prompts
+     * @param nonArchivedVehicleCount count of active (non-archived) vehicles in the garage
+     * @param permissionGranted whether {@code POST_NOTIFICATIONS} is granted
+     * @param appNotificationsEnabled whether app notifications are enabled
+     * @param channelEnabled whether the prompt channel is enabled
+     * @param channelImportance Android importance level of the channel
+     * @param sink dispatch target receiving the notification payload
+     * @return outcome describing whether the prompt was posted or why it was blocked
+     */
     public static NotificationPostResult dispatchAutoDrivePrompt(
             long tripId,
             String suggestedVehicleName,
@@ -297,11 +399,27 @@ public final class NotificationHelper {
                 true, channelState, "");
     }
 
+    /**
+     * Posts a high-priority auto-drive confirmation notification for a single-vehicle context.
+     *
+     * @param context Android context
+     * @param tripId candidate trip ID
+     * @param provisionalDistanceKm current provisional trip distance in kilometers
+     * @return outcome describing whether the notification was posted or blocked
+     */
     public static NotificationPostResult postAutoDrivePromptNotification(Context context, long tripId,
                                                                          double provisionalDistanceKm) {
         return postAutoDrivePromptNotification(context, tripId, provisionalDistanceKm, "", 1);
     }
 
+    /**
+     * Builds the intent launching {@link AutoTripVehicleConfirmationActivity} for an auto-detected trip.
+     *
+     * @param context Android context
+     * @param tripId candidate trip ID
+     * @param notificationId notification ID to dismiss upon resolution
+     * @return configured activity launch intent with a unique {@code pitstop://auto-trip-confirm/} data URI
+     */
     public static Intent buildAutoTripChooseVehicleIntent(Context context, long tripId, int notificationId) {
         Intent chooseIntent = new Intent(context, AutoTripVehicleConfirmationActivity.class);
         chooseIntent.setData(Uri.parse("pitstop://auto-trip-confirm/" + tripId));
@@ -311,6 +429,17 @@ public final class NotificationHelper {
         return chooseIntent;
     }
 
+    /**
+     * Posts a high-priority auto-drive confirmation notification with Yes/Choose Vehicle, No, and
+     * Later actions unless the lifecycle is quiescing or permissions/channel settings block delivery.
+     *
+     * @param context Android context
+     * @param tripId candidate trip ID
+     * @param provisionalDistanceKm current provisional trip distance in kilometers
+     * @param suggestedVehicleName optional suggested vehicle name for multi-vehicle prompts
+     * @param nonArchivedVehicleCount count of active (non-archived) vehicles in the garage
+     * @return outcome describing whether the notification was posted or blocked
+     */
     public static NotificationPostResult postAutoDrivePromptNotification(
             Context context, long tripId, double provisionalDistanceKm,
             String suggestedVehicleName, int nonArchivedVehicleCount) {
@@ -392,16 +521,34 @@ public final class NotificationHelper {
         );
     }
 
+    /**
+     * Cancels the most recently posted auto-drive prompt notification.
+     *
+     * @param context Android context
+     */
     public static void cancelAutoDrivePromptNotification(Context context) {
         cancelAutoDrivePromptNotification(context, -1L);
     }
 
+    /**
+     * Cancels the auto-drive prompt notification for {@code tripId}, or the most recently posted
+     * prompt if {@code tripId} is non-positive.
+     *
+     * @param context Android context
+     * @param tripId candidate trip ID, or {@code <= 0} to cancel the last posted prompt
+     */
     public static void cancelAutoDrivePromptNotification(Context context, long tripId) {
         if (context == null) return;
         int notifId = tripId > 0 ? getAutoDrivePromptNotificationId(tripId) : sLastAutoDrivePromptNotifId;
         NotificationManagerCompat.from(context).cancel(notifId);
     }
 
+    /**
+     * Cancels a notification with the specified positive ID.
+     *
+     * @param context Android context
+     * @param notificationId positive notification ID to cancel
+     */
     public static void cancelNotificationById(Context context, int notificationId) {
         if (context == null || notificationId <= 0) return;
         NotificationManagerCompat.from(context).cancel(notificationId);
@@ -421,12 +568,26 @@ public final class NotificationHelper {
         }
     }
 
+    /**
+     * Formats the petrol station dwell prompt body without vehicle context.
+     *
+     * @param stationName detected station name, or blank to fall back to generic phrasing
+     * @return prompt message string
+     */
     public static String buildStationPromptMessage(String stationName) {
         String safeName = (stationName == null || stationName.trim().isEmpty())
                 ? "a petrol station" : stationName.trim();
         return "You have stopped near " + safeName + ". Did you refuel?";
     }
 
+    /**
+     * Formats the petrol station dwell prompt body including the associated vehicle name or a
+     * reminder to select a vehicle when logging fuel.
+     *
+     * @param stationName detected station name, or blank to fall back to generic phrasing
+     * @param vehicleName optional associated vehicle display name
+     * @return prompt message string
+     */
     public static String buildStationPromptMessage(String stationName, String vehicleName) {
         String safeName = (stationName == null || stationName.trim().isEmpty())
                 ? "a petrol station" : stationName.trim();
@@ -436,6 +597,17 @@ public final class NotificationHelper {
         return "You stopped near " + safeName + ". Did you refuel?\nSelect your vehicle when logging fuel.";
     }
 
+    /**
+     * Validates preconditions and dispatches a petrol station dwell prompt without vehicle context.
+     *
+     * @param station detected petrol station metadata
+     * @param permissionGranted whether {@code POST_NOTIFICATIONS} is granted
+     * @param appNotificationsEnabled whether app notifications are enabled
+     * @param channelEnabled whether the station prompt channel is enabled
+     * @param channelImportance Android importance level of the channel
+     * @param sink dispatch target receiving the notification payload
+     * @return outcome describing whether the prompt was posted or why it was blocked
+     */
     public static NotificationPostResult dispatchStationPrompt(
             StationLookupProvider.StationInfo station,
             boolean permissionGranted,
@@ -448,6 +620,18 @@ public final class NotificationHelper {
                 channelEnabled, channelImportance, sink);
     }
 
+    /**
+     * Validates preconditions and dispatches a petrol station dwell prompt including vehicle context.
+     *
+     * @param station detected petrol station metadata
+     * @param vehicleName optional associated vehicle display name
+     * @param permissionGranted whether {@code POST_NOTIFICATIONS} is granted
+     * @param appNotificationsEnabled whether app notifications are enabled
+     * @param channelEnabled whether the station prompt channel is enabled
+     * @param channelImportance Android importance level of the channel
+     * @param sink dispatch target receiving the notification payload
+     * @return outcome describing whether the prompt was posted or why it was blocked
+     */
     public static NotificationPostResult dispatchStationPrompt(
             StationLookupProvider.StationInfo station,
             String vehicleName,
@@ -508,6 +692,15 @@ public final class NotificationHelper {
                 CHANNEL_STATION_PROMPT, true, channelState, "");
     }
 
+    /**
+     * Posts a petrol station dwell notification by constructing a transient {@link PendingStationEvent}
+     * for the given station and vehicle ID.
+     *
+     * @param context Android context
+     * @param station detected petrol station metadata
+     * @param vehicleId associated vehicle ID, or {@code -1} if unspecified
+     * @return outcome describing whether the notification was posted or blocked
+     */
     public static NotificationPostResult postStationPromptNotification(
             Context context, StationLookupProvider.StationInfo station, long vehicleId) {
         String eventId = station != null && station.placeId != null
@@ -522,6 +715,14 @@ public final class NotificationHelper {
         return postStationPromptNotification(context, station, event);
     }
 
+    /**
+     * Builds the intent launching {@link FuelActivity} pre-filled with station and pending-event extras.
+     *
+     * @param context Android context
+     * @param station optional detected petrol station metadata
+     * @param event optional persisted pending station event
+     * @return configured activity launch intent with a unique {@code pitstop://station-event/} data URI
+     */
     public static Intent buildStationFuelIntent(Context context, StationLookupProvider.StationInfo station,
                                                 PendingStationEvent event) {
         Intent yesIntent = new Intent(context, FuelActivity.class);
@@ -547,6 +748,15 @@ public final class NotificationHelper {
         return yesIntent;
     }
 
+    /**
+     * Posts a high-priority petrol station dwell notification with Yes, No, and Later actions
+     * unless the lifecycle is quiescing or permissions/channel settings block delivery.
+     *
+     * @param context Android context
+     * @param station detected petrol station metadata
+     * @param event optional pending station event providing vehicle, trip, and database IDs
+     * @return outcome describing whether the notification was posted or blocked
+     */
     public static NotificationPostResult postStationPromptNotification(
             Context context, StationLookupProvider.StationInfo station, PendingStationEvent event) {
         if (AppLifecycleQuiesceCoordinator.isQuiescing()) {
@@ -618,6 +828,17 @@ public final class NotificationHelper {
         );
     }
 
+    /**
+     * Builds an immutable broadcast {@link PendingIntent} targeting {@link AutoTripPromptReceiver}
+     * for an auto-drive notification action button.
+     *
+     * @param context Android context
+     * @param action receiver intent action string
+     * @param tripId candidate trip ID
+     * @param notificationId notification ID to dismiss when tapped
+     * @param requestCode unique request code for the {@link PendingIntent}
+     * @return configured broadcast {@link PendingIntent}
+     */
     public static PendingIntent buildPromptActionPendingIntent(Context context, String action,
                                                               long tripId, int notificationId, int requestCode) {
         Intent i = new Intent(context, AutoTripPromptReceiver.class);
@@ -629,6 +850,13 @@ public final class NotificationHelper {
                 context, requestCode, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    /**
+     * Checks whether the app holds {@code POST_NOTIFICATIONS} permission (always {@code true}
+     * prior to Android 13 / API 33).
+     *
+     * @param context Android context
+     * @return {@code true} if posting notifications is permitted; {@code false} if {@code context} is {@code null} or denied
+     */
     public static boolean hasNotificationPermission(Context context) {
         if (context == null) return false;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -638,6 +866,15 @@ public final class NotificationHelper {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * Posts notifications for unsent maintenance reminders when alerts are enabled, permission is
+     * granted, and the lifecycle is not quiescing, marking each posted reminder as {@code SENT}
+     * in memory and via {@code repo}.
+     *
+     * @param context Android context
+     * @param reminders candidate reminder entities to notify
+     * @param repo optional repository used to persist each reminder's {@code SENT} status
+     */
     public static void notifyMaintenanceReminders(Context context,
                                                   List<ReminderEntity> reminders,
                                                   MaintenanceRepository repo) {

@@ -54,6 +54,7 @@ public final class BackupExportManager {
 
     private BackupExportManager() {}
 
+    /** Serializable JSON root payload containing all 12 Room tables and exported app settings. */
     public static final class BackupPayload {
         public int schemaVersion = BACKUP_SCHEMA_VERSION;
         public String appVersion;
@@ -73,6 +74,7 @@ public final class BackupExportManager {
         public List<ReceiptDataEntity> receiptData = new ArrayList<>();
         public List<DiagnosticSessionEntity> diagnosticSessions = new ArrayList<>();
 
+        /** Returns the total number of database rows across all 12 entity lists in this payload. */
         public int totalRecordCount() {
             return vehicles.size() + odometerAdjustments.size() + trips.size()
                     + locationSamples.size() + petrolStations.size() + expenses.size()
@@ -81,12 +83,21 @@ public final class BackupExportManager {
         }
     }
 
+    /** Immutable outcome summarizing a completed or failed ZIP backup export. */
     public static final class ExportResult {
         public final boolean success;
         public final int recordCount;
         public final int mediaCount;
         public final String errorMessage;
 
+        /**
+         * Creates an export outcome summary.
+         *
+         * @param success whether the export completed without error
+         * @param recordCount total database rows written to {@code backup.json}
+         * @param mediaCount total media files packaged into the archive
+         * @param errorMessage error description on failure, or {@code null} on success
+         */
         public ExportResult(boolean success, int recordCount, int mediaCount, String errorMessage) {
             this.success = success;
             this.recordCount = recordCount;
@@ -95,6 +106,15 @@ public final class BackupExportManager {
         }
     }
 
+    /**
+     * Exports all Room tables, settings, and referenced media files to a ZIP archive at
+     * {@code destinationUri} on {@link PitStopDatabase#DB_EXECUTOR}, delivering the result on the
+     * main thread.
+     *
+     * @param context Android context used to access the database and content resolver
+     * @param destinationUri SAF destination URI for the output ZIP file
+     * @param callback optional callback invoked on the main thread with the {@link ExportResult}
+     */
     public static void exportAllDataToZip(Context context, Uri destinationUri, ResultCallback<ExportResult> callback) {
         if (context == null || destinationUri == null) {
             if (callback != null) callback.onResult(new ExportResult(false, 0, 0, "Invalid export destination."));
@@ -115,6 +135,16 @@ public final class BackupExportManager {
         });
     }
 
+    /**
+     * Exports data and referenced media files for a single vehicle to a ZIP archive at
+     * {@code destinationUri} on {@link PitStopDatabase#DB_EXECUTOR}, delivering the result on the
+     * main thread.
+     *
+     * @param context Android context used to access the database and content resolver
+     * @param vehicleId positive identifier of the vehicle to export
+     * @param destinationUri SAF destination URI for the output ZIP file
+     * @param callback optional callback invoked on the main thread with the {@link ExportResult}
+     */
     public static void exportVehicleToZip(Context context, long vehicleId, Uri destinationUri, ResultCallback<ExportResult> callback) {
         if (context == null || destinationUri == null || vehicleId <= 0) {
             if (callback != null) callback.onResult(new ExportResult(false, 0, 0, "Invalid vehicle export request."));
@@ -135,6 +165,13 @@ public final class BackupExportManager {
         });
     }
 
+    /**
+     * Synchronously reads all 12 Room tables (including archived vehicles) and current settings
+     * into a {@link BackupPayload} with {@code exportScope = "FULL"}.
+     *
+     * @param context Android context used to initialize repositories and database access
+     * @return populated full backup payload
+     */
     public static BackupPayload buildFullBackupPayloadSync(Context context) {
         RepositoryProvider.init(context);
         RepositoryProvider rp = RepositoryProvider.get();
@@ -162,6 +199,14 @@ public final class BackupExportManager {
         return p;
     }
 
+    /**
+     * Synchronously reads database records scoped to {@code vehicleId} (including archived lookup)
+     * and current settings into a {@link BackupPayload} with {@code exportScope = "VEHICLE:<id>"}.
+     *
+     * @param context Android context used to initialize repositories and database access
+     * @param vehicleId identifier of the vehicle to snapshot
+     * @return populated vehicle-scoped backup payload
+     */
     public static BackupPayload buildVehicleBackupPayloadSync(Context context, long vehicleId) {
         RepositoryProvider.init(context);
         RepositoryProvider rp = RepositoryProvider.get();
@@ -198,6 +243,12 @@ public final class BackupExportManager {
         return p;
     }
 
+    /**
+     * Serializes a backup payload to pretty-printed JSON with nulls preserved.
+     *
+     * @param payload backup payload to serialize
+     * @return JSON representation produced by Gson
+     */
     public static String serializePayload(BackupPayload payload) {
         return GSON.toJson(payload);
     }
@@ -262,6 +313,13 @@ public final class BackupExportManager {
         return parsed;
     }
 
+    /**
+     * Validates backup JSON by delegating to {@link #parseBackupJsonOrThrow(String)} and catching
+     * validation failures.
+     *
+     * @param json raw backup JSON text
+     * @return {@code true} if the JSON parses and satisfies required metadata checks
+     */
     public static boolean validateBackupJson(String json) {
         try {
             parseBackupJsonOrThrow(json);
@@ -272,6 +330,12 @@ public final class BackupExportManager {
         }
     }
 
+    /**
+     * Deserializes raw backup JSON into a {@link BackupPayload} without extra metadata validation.
+     *
+     * @param json raw backup JSON text
+     * @return parsed {@link BackupPayload}, or {@code null} if {@code json} is empty
+     */
     public static BackupPayload parseBackupJson(String json) {
         return GSON.fromJson(json, BackupPayload.class);
     }

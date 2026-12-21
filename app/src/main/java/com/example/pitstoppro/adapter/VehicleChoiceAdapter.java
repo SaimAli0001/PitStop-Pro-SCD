@@ -21,7 +21,13 @@ import java.util.List;
 
 /** Adapter presenting all non-archived vehicles for explicit automatic-trip confirmation. */
 public class VehicleChoiceAdapter extends RecyclerView.Adapter<VehicleChoiceAdapter.VH> {
+    /** Listener invoked when the user clicks a vehicle choice card. */
     public interface OnSelectListener {
+        /**
+         * Called after a vehicle card is tapped and marked selected.
+         *
+         * @param vehicle the selected vehicle
+         */
         void onVehicleClicked(Vehicle vehicle);
     }
 
@@ -30,21 +36,45 @@ public class VehicleChoiceAdapter extends RecyclerView.Adapter<VehicleChoiceAdap
     private final OnSelectListener listener;
     private long selectedVehicleId = -1L;
 
+    /**
+     * Creates an adapter presenting candidate vehicles for trip confirmation.
+     *
+     * @param vehicles           the list of non-archived vehicles to display
+     * @param suggestedVehicleId the ID of the suggested vehicle to highlight with a badge
+     * @param listener           callback invoked when a vehicle card is selected
+     */
     public VehicleChoiceAdapter(List<Vehicle> vehicles, long suggestedVehicleId, OnSelectListener listener) {
         this.vehicles = vehicles;
         this.suggestedVehicleId = suggestedVehicleId;
         this.listener = listener;
     }
 
+    /**
+     * Marks the given vehicle ID as selected and refreshes the list.
+     *
+     * @param vehicleId the ID of the vehicle to highlight as selected
+     */
     public void setSelectedVehicleId(long vehicleId) {
         this.selectedVehicleId = vehicleId;
         notifyDataSetChanged();
     }
 
+    /**
+     * Returns the currently selected vehicle ID, or {@code -1L} if none is selected.
+     *
+     * @return the selected vehicle ID
+     */
     public long getSelectedVehicleId() {
         return selectedVehicleId;
     }
 
+    /**
+     * Inflates a new {@link VH} for a vehicle choice card.
+     *
+     * @param parent   the parent ViewGroup into which the new view will be added
+     * @param viewType the view type of the new view
+     * @return a new {@link VH} wrapping the inflated layout
+     */
     @NonNull
     @Override
     public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -52,6 +82,13 @@ public class VehicleChoiceAdapter extends RecyclerView.Adapter<VehicleChoiceAdap
         return new VH(v);
     }
 
+    /**
+     * Binds vehicle photo, details, odometer reading, suggested badge, selection border/tick, and
+     * click listener for the vehicle at {@code position}.
+     *
+     * @param h        the view holder to populate
+     * @param position the index of the vehicle in the backing list
+     */
     @Override
     public void onBindViewHolder(@NonNull VH h, int position) {
         Vehicle v = vehicles.get(position);
@@ -91,6 +128,11 @@ public class VehicleChoiceAdapter extends RecyclerView.Adapter<VehicleChoiceAdap
         });
     }
 
+    /**
+     * Returns the total number of vehicle choices in the adapter.
+     *
+     * @return the size of the vehicles list
+     */
     @Override
     public int getItemCount() {
         return vehicles.size();

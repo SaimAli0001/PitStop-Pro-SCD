@@ -45,6 +45,12 @@ public class EklitreFuelPriceProvider implements FuelPriceProvider {
     private volatile int consecutiveFailures = 0;
     private volatile long nextRetryAllowedAtMs = 0L;
 
+    /**
+     * Creates a provider backed by the default Retrofit client, {@link SharedPrefsFuelPriceCache},
+     * system clock, and a single-thread background executor.
+     *
+     * @param context Android context used to initialize local SharedPreferences caching
+     */
     public EklitreFuelPriceProvider(@NonNull Context context) {
         this(createDefaultApiService(BASE_URL),
                 new SharedPrefsFuelPriceCache(context),
@@ -52,6 +58,14 @@ public class EklitreFuelPriceProvider implements FuelPriceProvider {
                 Executors.newSingleThreadExecutor());
     }
 
+    /**
+     * Creates a provider with injected collaborators for deterministic testing.
+     *
+     * @param apiService Retrofit service for fetching raw JSON payloads
+     * @param cache local snapshot cache
+     * @param clock epoch-millisecond clock source
+     * @param networkExecutor executor running asynchronous network calls
+     */
     @VisibleForTesting
     public EklitreFuelPriceProvider(@NonNull EklitreApiService apiService,
                                     @NonNull FuelPriceCache cache,
@@ -63,6 +77,13 @@ public class EklitreFuelPriceProvider implements FuelPriceProvider {
         this.networkExecutor = networkExecutor;
     }
 
+    /**
+     * Creates an {@link EklitreApiService} targeting {@code baseUrl} with 8 s connect and 10 s
+     * read/write timeouts.
+     *
+     * @param baseUrl API base URL; a trailing slash is appended if missing
+     * @return configured Retrofit service
+     */
     public static EklitreApiService createDefaultApiService(@NonNull String baseUrl) {
         String normalized = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
         OkHttpClient client = new OkHttpClient.Builder()
@@ -77,6 +98,14 @@ public class EklitreFuelPriceProvider implements FuelPriceProvider {
                 .create(EklitreApiService.class);
     }
 
+    /**
+     * Asynchronously resolves the latest fuel price quote on the provider's executor and posts
+     * the result to the main thread.
+     *
+     * @param rawFuelType vehicle fuel type or grade label
+     * @param forceRefresh when {@code true}, bypasses fresh cache and failure backoff checks
+     * @param callback optional callback invoked on the main thread with the resolved quote
+     */
     @Override
     public void fetchLatestPriceAsync(String rawFuelType, boolean forceRefresh,
                                       ResultCallback<FuelPriceQuote> callback) {
@@ -88,6 +117,7 @@ public class EklitreFuelPriceProvider implements FuelPriceProvider {
         });
     }
 
+    /** Resets retry backoff counters and clears the cached fuel price snapshot. */
     @Override
     public void clearCache() {
         consecutiveFailures = 0;
@@ -95,6 +125,14 @@ public class EklitreFuelPriceProvider implements FuelPriceProvider {
         cache.clear();
     }
 
+    /**
+     * Synchronously resolves a fuel price quote from fresh cache, backoff state, or the remote
+     * ek litre v2 API, falling back to stale cache when available on error or unsettled data.
+     *
+     * @param rawFuelType vehicle fuel type or grade label
+     * @param forceRefresh when {@code true}, bypasses fresh cache and failure backoff checks
+     * @return resolved {@link FuelPriceQuote}
+     */
     @Override
     public synchronized FuelPriceQuote getLatestPriceSync(String rawFuelType, boolean forceRefresh) {
         long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
@@ -208,11 +246,13 @@ public class EklitreFuelPriceProvider implements FuelPriceProvider {
                 errorMsg);
     }
 
+    /** Returns the current consecutive network/parse failure count used for backoff calculation. */
     @VisibleForTesting
     public synchronized int getConsecutiveFailures() {
         return consecutiveFailures;
     }
 
+    /** Returns the earliest epoch timestamp (ms) at which the next non-forced retry is allowed. */
     @VisibleForTesting
     public synchronized long getNextRetryAllowedAtMs() {
         return nextRetryAllowedAtMs;

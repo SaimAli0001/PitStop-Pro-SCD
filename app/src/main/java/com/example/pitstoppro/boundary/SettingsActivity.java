@@ -39,7 +39,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** Screen 15 - Settings & Permissions boundary activity managing Room prefs, runtime permissions & ZIP export. */
+/** Screen 15 - Settings &amp; Permissions boundary activity managing Room prefs, runtime permissions &amp; ZIP export. */
 public class SettingsActivity extends AppCompatActivity {
     private CheckBox cbAutoTracking;
     private TextView pillLocationPerm;

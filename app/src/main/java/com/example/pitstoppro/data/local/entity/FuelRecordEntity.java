@@ -8,6 +8,11 @@ import androidx.room.PrimaryKey;
 
 import java.math.BigDecimal;
 
+/**
+ * Room entity mapping table {@code fuel_records}, storing fuel-specific attributes paired
+ * one-to-one with a parent {@link ExpenseEntity} via the shared primary key {@code expense_id}.
+ * Cascades on delete of the parent expense or vehicle; clears {@code station_id} if the station is deleted.
+ */
 @Entity(
         tableName = "fuel_records",
         foreignKeys = {

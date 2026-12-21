@@ -311,6 +311,13 @@ public final class CsvRecordCodec {
         return out;
     }
 
+    /**
+     * Writes UTF-8 encoded CSV text to {@code outputStream} and flushes it without closing the stream.
+     *
+     * @param csvContent CSV text to write
+     * @param outputStream destination stream
+     * @throws BackupPersistenceException if writing or flushing fails
+     */
     public static void writeCsvToStream(@NonNull String csvContent, @NonNull OutputStream outputStream) {
         try {
             outputStream.write(csvContent.getBytes(StandardCharsets.UTF_8));
@@ -322,6 +329,13 @@ public final class CsvRecordCodec {
         }
     }
 
+    /**
+     * Reads all UTF-8 text from {@code inputStream} and closes it via try-with-resources.
+     *
+     * @param inputStream source stream containing CSV text
+     * @return complete decoded CSV string
+     * @throws BackupPersistenceException if reading fails
+     */
     @NonNull
     public static String readCsvFromStream(@NonNull InputStream inputStream) {
         StringBuilder sb = new StringBuilder();

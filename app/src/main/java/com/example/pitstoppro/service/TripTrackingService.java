@@ -102,6 +102,9 @@ public class TripTrackingService extends Service {
     private static final long STATIONARY_WATCH_MIN_INTERVAL_MS = 2_000L;
     private static final long ACTIVITY_CACHE_FRESHNESS_MS = 30_000L;
 
+    /**
+     * High-level operational phase of {@link TripTrackingService}.
+     */
     public enum TrackingPhase {
         IDLE,
         MANUAL_ACTIVE,
@@ -110,6 +113,9 @@ public class TripTrackingService extends Service {
         AUTO_CONFIRMED
     }
 
+    /**
+     * Immutable UI-facing snapshot of active trip tracking state published via {@link #getLiveState()}.
+     */
     public static final class LiveTrackingState {
         public final boolean active;
         public final boolean provisional;
@@ -124,6 +130,23 @@ public class TripTrackingService extends Service {
         public final boolean gpsLossMode;
         public final List<LocationSample> routePoints;
 
+        /**
+         * Creates an immutable live tracking state snapshot, copying {@code routePoints} into an
+         * unmodifiable list.
+         *
+         * @param active whether tracking or provisional recording is currently active
+         * @param provisional whether the active trip is an unconfirmed auto-detected candidate
+         * @param candidatePromptPending whether user confirmation is pending for the candidate
+         * @param tripId active trip ID, or {@code -1} when inactive
+         * @param vehicleId associated vehicle ID, or {@code -1} when unspecified
+         * @param vehicleName display name of the associated vehicle
+         * @param distanceKm accumulated distance in kilometers
+         * @param durationSeconds elapsed trip duration in seconds
+         * @param currentSpeedKmh most recent filtered speed in km/h
+         * @param trackingSource tracking source identifier (manual or auto GPS)
+         * @param gpsLossMode whether the session is currently in GPS-loss mode
+         * @param routePoints accepted route location samples collected so far
+         */
         public LiveTrackingState(boolean active, boolean provisional, boolean candidatePromptPending,
                                  long tripId, long vehicleId, String vehicleName,
                                  double distanceKm, long durationSeconds, double currentSpeedKmh,
@@ -143,6 +166,11 @@ public class TripTrackingService extends Service {
             this.routePoints = Collections.unmodifiableList(new ArrayList<>(routePoints));
         }
 
+        /**
+         * Returns a default inactive tracking state with empty route points and cleared identifiers.
+         *
+         * @return inactive {@link LiveTrackingState} instance
+         */
         public static LiveTrackingState inactive() {
             return new LiveTrackingState(false, false, false, -1L, -1L, "", 0.0, 0L, 0.0,
                     TripRepository.SOURCE_AUTO_GPS, false, Collections.emptyList());
@@ -205,19 +233,40 @@ public class TripTrackingService extends Service {
         return true;
     }
 
+    /**
+     * Returns observable live tracking state updates for UI components.
+     *
+     * @return {@link LiveData} emitting {@link LiveTrackingState} snapshots
+     */
     public static LiveData<LiveTrackingState> getLiveState() {
         return LIVE_STATE;
     }
 
+    /**
+     * Checks whether the latest published {@link LiveTrackingState} marks tracking as active.
+     *
+     * @return {@code true} if a trip is actively tracking or provisionally recording
+     */
     public static boolean isCurrentlyTracking() {
         LiveTrackingState st = LIVE_STATE.getValue();
         return st != null && st.active;
     }
 
+    /**
+     * Returns whether the service is in any non-idle phase (monitoring, candidate, confirmed, or manual).
+     *
+     * @return {@code true} if {@code sCurrentPhase} is not {@link TrackingPhase#IDLE}
+     */
     public static boolean isMonitoringOrTracking() {
         return sCurrentPhase != TrackingPhase.IDLE;
     }
 
+    /**
+     * Checks whether {@code tripId} matches the currently active unconfirmed auto-detected candidate trip.
+     *
+     * @param tripId trip ID to check
+     * @return {@code true} if {@code tripId} is positive and equals the live candidate trip ID
+     */
     public static boolean isLiveCandidateTrip(long tripId) {
         return tripId > 0 && sCurrentPhase == TrackingPhase.AUTO_CANDIDATE && sActiveTripId == tripId;
     }
@@ -321,6 +370,12 @@ public class TripTrackingService extends Service {
         startPersistentMonitoring(appCtx);
     }
 
+    /**
+     * Forwards a mapped Activity Recognition state update to the running tracking service when non-idle.
+     *
+     * @param context Android context
+     * @param state latest detected {@link AutoDriveDetector.ActivityState}
+     */
     public static void sendActivityUpdate(Context context, AutoDriveDetector.ActivityState state) {
         if (context == null || state == null || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return;
         if (sCurrentPhase == TrackingPhase.IDLE) return;
@@ -334,6 +389,13 @@ public class TripTrackingService extends Service {
         }
     }
 
+    /**
+     * Sends a candidate trip decision action (such as reject or defer) to the tracking service.
+     *
+     * @param context Android context
+     * @param action decision intent action constant
+     * @param tripId target candidate trip ID
+     */
     public static void sendCandidateDecision(Context context, String action, long tripId) {
         if (context == null || action == null || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return;
         Intent intent = new Intent(context, TripTrackingService.class);
@@ -346,6 +408,13 @@ public class TripTrackingService extends Service {
         }
     }
 
+    /**
+     * Sends a candidate confirmation command assigning the chosen vehicle to {@code tripId}.
+     *
+     * @param context Android context
+     * @param tripId candidate trip ID to confirm
+     * @param selectedVehicleId vehicle ID selected by the user
+     */
     public static void confirmCandidateWithVehicle(Context context, long tripId, long selectedVehicleId) {
         if (context == null || tripId <= 0 || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return;
         Intent intent = new Intent(context, TripTrackingService.class);
@@ -359,6 +428,12 @@ public class TripTrackingService extends Service {
         }
     }
 
+    /**
+     * Notifies the running tracking service that the user changed the selected vehicle in the app.
+     *
+     * @param context Android context
+     * @param selectedVehicleId newly selected vehicle ID
+     */
     public static void notifySelectedVehicleChanged(Context context, long selectedVehicleId) {
         if (context == null || sCurrentPhase == TrackingPhase.IDLE
                 || !AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) return;
@@ -372,6 +447,11 @@ public class TripTrackingService extends Service {
         }
     }
 
+    /**
+     * Requests that the tracking service stop the currently active trip.
+     *
+     * @param context Android context
+     */
     public static void stopTrip(Context context) {
         if (context == null) return;
         Intent intent = new Intent(context, TripTrackingService.class);
@@ -419,6 +499,10 @@ public class TripTrackingService extends Service {
     private LocationSampleFilter.Sample lastAcceptedSample = null;
     private final List<LocationSample> acceptedPoints = new ArrayList<>();
 
+    /**
+     * Registers the running service reference, initializes repositories, notification channels,
+     * fused location client, and the Overpass station lookup provider.
+     */
     @Override
     public void onCreate() {
         super.onCreate();
@@ -435,6 +519,15 @@ public class TripTrackingService extends Service {
                 System.currentTimeMillis());
     }
 
+    /**
+     * Handles incoming tracking, monitoring, activity-update, vehicle-sync, and candidate-decision
+     * commands, or reconstructs persisted monitoring state when recreated with a {@code null} intent.
+     *
+     * @param intent command intent, or {@code null} on system sticky recreation
+     * @param flags delivery flags supplied by Android
+     * @param startId unique start request identifier
+     * @return {@link #START_STICKY} when monitoring/tracking should stay alive, otherwise {@link #START_NOT_STICKY}
+     */
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (!AppLifecycleQuiesceCoordinator.canStartBackgroundWork()) {
@@ -543,6 +636,12 @@ public class TripTrackingService extends Service {
         return START_STICKY;
     }
 
+    /**
+     * Records a diagnostic lifecycle entry when the user swipes the task from Recent Apps while
+     * keeping active foreground monitoring or manual tracking alive.
+     *
+     * @param rootIntent root intent of the removed task
+     */
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         // Swiping PitStop Pro out of Recent Apps must NOT terminate background automatic monitoring.
@@ -2122,12 +2221,23 @@ public class TripTrackingService extends Service {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * Returns {@code null} because {@link TripTrackingService} is a started service and does not
+     * support binding.
+     *
+     * @param intent bind intent (unused)
+     * @return always {@code null}
+     */
     @Nullable
     @Override
     public IBinder onBind(Intent intent) {
         return null;
     }
 
+    /**
+     * Clears the running instance reference, stops location updates, and resets static phase and
+     * active trip tracking fields.
+     */
     @Override
     public void onDestroy() {
         if (sRunningInstance.get() == this) {

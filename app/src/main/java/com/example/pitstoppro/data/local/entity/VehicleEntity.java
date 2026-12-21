@@ -5,6 +5,10 @@ import androidx.room.Entity;
 import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
+/**
+ * Room entity mapping table {@code vehicles}, storing garage vehicle profiles, estimated odometer
+ * baselines, photo paths, active selection, and soft-archive metadata.
+ */
 @Entity(
         tableName = "vehicles",
         indices = {@Index(value = {"is_archived", "is_active"})}

@@ -20,10 +20,31 @@ import com.example.pitstoppro.entity.Vehicle;
 public final class AddExpenseDialogHelper {
     private AddExpenseDialogHelper() {}
 
+    /**
+     * Shows the Add Expense dialog with the {@code "Other"} category selected and empty inputs.
+     *
+     * @param context the hosting context used to inflate and display the dialog
+     * @param vehicle the vehicle to associate the new expense with (no-op if {@code null})
+     * @param onSaved optional callback invoked on the UI thread after the expense is saved
+     */
     public static void show(Context context, Vehicle vehicle, Runnable onSaved) {
         showPrefilled(context, vehicle, "Other", "", "", null, null, onSaved);
     }
 
+    /**
+     * Shows the Add Expense dialog pre-populated with an optional category hint, description,
+     * amount, and linked receipt metadata.
+     *
+     * @param context       the hosting context used to inflate and display the dialog
+     * @param vehicle       the vehicle to associate the new expense with (no-op if {@code null})
+     * @param categoryHint  initial category chip ({@code "Other"}, {@code "Repairs"}, or
+     *                      {@code "Maintenance"}; defaults to {@code "Other"} when blank)
+     * @param prefillDesc   optional initial description text
+     * @param prefillAmount optional initial PKR amount text
+     * @param receiptId     optional ID of a draft receipt record to link
+     * @param receiptPath   optional local image path of the linked receipt
+     * @param onSaved       optional callback invoked after the expense is saved
+     */
     public static void showPrefilled(Context context, Vehicle vehicle, String categoryHint,
                                      String prefillDesc, String prefillAmount,
                                      Long receiptId, String receiptPath, Runnable onSaved) {

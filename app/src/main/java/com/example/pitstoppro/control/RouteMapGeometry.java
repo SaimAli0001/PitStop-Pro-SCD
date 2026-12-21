@@ -12,11 +12,19 @@ import java.util.List;
  */
 public final class RouteMapGeometry {
 
+    /** Immutable geographic coordinate point with associated recorded speed. */
     public static final class GeoPoint {
         public final double latitude;
         public final double longitude;
         public final double speedKmh;
 
+        /**
+         * Creates a geographic point on a recorded route.
+         *
+         * @param latitude  latitude in decimal degrees
+         * @param longitude longitude in decimal degrees
+         * @param speedKmh  recorded speed in km/h
+         */
         public GeoPoint(double latitude, double longitude, double speedKmh) {
             this.latitude = latitude;
             this.longitude = longitude;
@@ -40,6 +48,13 @@ public final class RouteMapGeometry {
         this.maxLng = maxLng;
     }
 
+    /**
+     * Builds route geometry and bounding extents from valid recorded {@link LocationSample} entries,
+     * discarding null entries, out-of-range coordinates, and {@code (0, 0)}.
+     *
+     * @param samples recorded location samples
+     * @return immutable {@link RouteMapGeometry}
+     */
     public static RouteMapGeometry fromSamples(List<LocationSample> samples) {
         if (samples == null || samples.isEmpty()) {
             return new RouteMapGeometry(Collections.emptyList(), 0, 0, 0, 0);
@@ -67,45 +82,64 @@ public final class RouteMapGeometry {
         return new RouteMapGeometry(valid, minLa, maxLa, minLn, maxLn);
     }
 
+    /**
+     * Validates that a coordinate pair is finite, within WGS84 bounds, and not the {@code (0, 0)} null-island sentinel.
+     *
+     * @param lat latitude in decimal degrees
+     * @param lng longitude in decimal degrees
+     * @return {@code true} if the coordinate is valid
+     */
     public static boolean isValidCoordinate(double lat, double lng) {
         if (!Double.isFinite(lat) || !Double.isFinite(lng)) return false;
         if (lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0) return false;
         return !(lat == 0.0 && lng == 0.0);
     }
 
+    /** @return {@code true} if no valid route points are present */
     public boolean isEmpty() {
         return points.isEmpty();
     }
 
+    /** @return {@code true} if exactly one valid route point is present */
     public boolean hasSinglePoint() {
         return points.size() == 1;
     }
 
+    /** @return {@code true} if at least two valid route points form a polyline */
     public boolean hasRoute() {
         return points.size() >= 2;
     }
 
+    /** @return number of valid points retained in this geometry */
     public int getPointCount() {
         return points.size();
     }
 
+    /** @return unmodifiable ordered list of valid {@link GeoPoint} entries */
     public List<GeoPoint> getPoints() {
         return points;
     }
 
+    /** @return first recorded point, or {@code null} if empty */
     public GeoPoint getStartPoint() {
         return points.isEmpty() ? null : points.get(0);
     }
 
+    /** @return last recorded point, or {@code null} if empty */
     public GeoPoint getEndPoint() {
         return points.isEmpty() ? null : points.get(points.size() - 1);
     }
 
+    /** @return minimum latitude across retained points, or {@code 0} when empty */
     public double getMinLat() { return minLat; }
+    /** @return maximum latitude across retained points, or {@code 0} when empty */
     public double getMaxLat() { return maxLat; }
+    /** @return minimum longitude across retained points, or {@code 0} when empty */
     public double getMinLng() { return minLng; }
+    /** @return maximum longitude across retained points, or {@code 0} when empty */
     public double getMaxLng() { return maxLng; }
 
+    /** @return {@code true} if there are at least two points spanning non-zero latitude or longitude */
     public boolean hasDistinctBounds() {
         return points.size() >= 2 && (maxLat > minLat || maxLng > minLng);
     }

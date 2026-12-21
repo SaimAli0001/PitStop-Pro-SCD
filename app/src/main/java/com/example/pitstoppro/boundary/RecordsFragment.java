@@ -32,6 +32,14 @@ public class RecordsFragment extends Fragment {
 
     private int currentSubTab = Constants.RECORDS_SUBTAB_FUEL;
 
+    /**
+     * Inflates the Records container fragment layout.
+     *
+     * @param inflater           the inflater used to inflate views in the fragment
+     * @param container          the optional parent view that the fragment UI will attach to
+     * @param savedInstanceState previously saved state, if any
+     * @return the inflated root view
+     */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -39,6 +47,13 @@ public class RecordsFragment extends Fragment {
         return inflater.inflate(R.layout.fragment_records, container, false);
     }
 
+    /**
+     * Initializes the Fuel, Maintenance, and Expenses sub-tab selectors, header action button, and
+     * displays the current sub-tab.
+     *
+     * @param view               the root view returned by {@link #onCreateView}
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -58,12 +73,21 @@ public class RecordsFragment extends Fragment {
         selectSubTab(currentSubTab);
     }
 
+    /** Updates tab styling, action button text, and active vehicle subtitle whenever the fragment resumes. */
     @Override
     public void onResume() {
         super.onResume();
         updateHeaderForTab();
     }
 
+    /**
+     * Replaces the child container with the fragment corresponding to {@code subTab} and updates
+     * the header controls.
+     *
+     * @param subTab one of {@link Constants#RECORDS_SUBTAB_FUEL},
+     *               {@link Constants#RECORDS_SUBTAB_MAINTENANCE}, or
+     *               {@link Constants#RECORDS_SUBTAB_EXPENSES}
+     */
     public void selectSubTab(int subTab) {
         currentSubTab = subTab;
         if (!isAdded()) return;
@@ -84,6 +108,7 @@ public class RecordsFragment extends Fragment {
                 .commitAllowingStateLoss();
     }
 
+    /** Updates the header and triggers a data rebind on whichever child tab fragment is displayed. */
     public void refreshActiveChild() {
         if (!isAdded()) return;
         updateHeaderForTab();

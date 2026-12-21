@@ -24,19 +24,40 @@ public class ActivityTransitionReceiver extends BroadcastReceiver {
             AutoDriveDetector.ActivityState.UNKNOWN;
     private static volatile long sLastTransitionAtMs = 0L;
 
+    /**
+     * Returns the most recently mapped activity state received from Play Services.
+     *
+     * @return last detected {@link AutoDriveDetector.ActivityState}, defaulting to {@code UNKNOWN}
+     */
     public static AutoDriveDetector.ActivityState getLastDetectedActivity() {
         return sLastDetectedActivity;
     }
 
+    /**
+     * Returns the epoch timestamp (in milliseconds) of the most recent transition event.
+     *
+     * @return last transition timestamp in ms, or {@code 0} if none recorded or after reset
+     */
     public static long getLastTransitionAtMs() {
         return sLastTransitionAtMs;
     }
 
+    /**
+     * Clears the cached last detected activity state and timestamp back to initial defaults.
+     */
     public static void resetState() {
         sLastDetectedActivity = AutoDriveDetector.ActivityState.UNKNOWN;
         sLastTransitionAtMs = 0L;
     }
 
+    /**
+     * Extracts incoming {@link ActivityTransitionResult} events when auto trip tracking is enabled
+     * and background work is allowed, forwarding updates to {@link TripTrackingService} and
+     * starting auto monitoring on vehicle or bicycle ENTER transitions when idle.
+     *
+     * @param context broadcast context
+     * @param intent broadcast intent carrying transition results
+     */
     @Override
     public void onReceive(Context context, Intent intent) {
         if (context == null || intent == null || !ActivityTransitionResult.hasResult(intent)) {

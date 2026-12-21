@@ -8,6 +8,11 @@ import androidx.room.PrimaryKey;
 
 import com.example.pitstoppro.entity.TripStatus;
 
+/**
+ * Room entity mapping table {@code trips}, storing journey metadata, estimated GPS distance,
+ * odometer bounds, {@link TripStatus}, and the {@code odometer_applied} idempotency guard.
+ * Cascades on delete of the owning {@link VehicleEntity}.
+ */
 @Entity(
         tableName = "trips",
         foreignKeys = @ForeignKey(

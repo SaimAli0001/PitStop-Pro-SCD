@@ -61,7 +61,7 @@ import java.util.zip.ZipException;
 import java.util.zip.ZipInputStream;
 
 /**
- * Defensive Storage Access Framework (SAF) local ZIP backup importer & full-restore coordinator.
+ * Defensive Storage Access Framework (SAF) local ZIP backup importer &amp; full-restore coordinator.
  * Validates archive integrity, schema version, path safety, foreign-key relationships, and
  * media references before replacing the Room database atomically inside a single transaction.
  */
@@ -75,6 +75,7 @@ public final class BackupImportManager {
 
     private BackupImportManager() {}
 
+    /** Validated backup archive unpacked into a temporary staging directory prior to Room restore. */
     public static final class StagedBackup {
         public final boolean valid;
         public final String errorMessage;
@@ -103,10 +104,26 @@ public final class BackupImportManager {
             this.mediaCount = this.stagedVehiclePhotos.size() + this.stagedReceipts.size();
         }
 
+        /**
+         * Creates an invalid {@link StagedBackup} descriptor carrying the failure reason.
+         *
+         * @param errorMessage human-readable validation failure description
+         * @return invalid staged backup instance
+         */
         public static StagedBackup invalid(String errorMessage) {
             return new StagedBackup(false, errorMessage, null, null, null, null);
         }
 
+        /**
+         * Creates a valid {@link StagedBackup} referencing the extracted staging directory, parsed
+         * payload, and staged media maps.
+         *
+         * @param stagingDir temporary directory holding extracted files
+         * @param payload validated backup JSON payload
+         * @param photos map of photo filenames to staged files
+         * @param receipts map of receipt filenames to staged files
+         * @return valid staged backup instance
+         */
         public static StagedBackup valid(File stagingDir,
                                          BackupExportManager.BackupPayload payload,
                                          Map<String, File> photos,
@@ -115,12 +132,21 @@ public final class BackupImportManager {
         }
     }
 
+    /** Outcome summarizing a backup restore attempt, distinguishing pre-commit rollback from post-commit errors. */
     public static final class RestoreResult {
         public final boolean success;
         public final int restoredRecordCount;
         public final int restoredMediaCount;
         public final String errorMessage;
 
+        /**
+         * Creates a restore outcome summary, normalizing {@code null} error messages to {@code ""}.
+         *
+         * @param success whether the full restore and post-commit finalization succeeded
+         * @param restoredRecordCount number of rows committed across all Room tables
+         * @param restoredMediaCount number of media files copied into permanent storage
+         * @param errorMessage failure reason, or {@code null} on success
+         */
         public RestoreResult(boolean success, int restoredRecordCount, int restoredMediaCount, String errorMessage) {
             this.success = success;
             this.restoredRecordCount = restoredRecordCount;
@@ -129,16 +155,26 @@ public final class BackupImportManager {
         }
     }
 
+    /** Returns {@code true} while a restore transaction is actively executing. */
     public static boolean isRestoreInProgress() {
         return RESTORE_IN_PROGRESS.get();
     }
 
+    /** Deletes temporary staging files associated with {@code staged}, if present. */
     public static void cleanupStagedBackup(@Nullable StagedBackup staged) {
         if (staged != null && staged.stagingDir != null) {
             deleteRecursively(staged.stagingDir);
         }
     }
 
+    /**
+     * Unpacks and validates a backup ZIP archive from {@code sourceUri} on
+     * {@link PitStopDatabase#DB_EXECUTOR}, delivering the {@link StagedBackup} on the main thread.
+     *
+     * @param context Android context used to access cache storage and content resolver
+     * @param sourceUri SAF URI pointing to the backup ZIP file
+     * @param callback optional callback invoked on the main thread with the staging result
+     */
     public static void inspectAndStageZipAsync(@NonNull Context context,
                                                @NonNull Uri sourceUri,
                                                @Nullable ResultCallback<StagedBackup> callback) {
@@ -151,6 +187,14 @@ public final class BackupImportManager {
         });
     }
 
+    /**
+     * Synchronously opens {@code sourceUri} and validates/unpacks the backup archive into a
+     * temporary staging directory.
+     *
+     * @param context Android context used to access cache storage and content resolver
+     * @param sourceUri SAF URI pointing to the backup ZIP file
+     * @return valid or invalid {@link StagedBackup} result
+     */
     public static StagedBackup inspectAndStageZipSync(@NonNull Context context, @NonNull Uri sourceUri) {
         Context appCtx = context.getApplicationContext();
         try (InputStream in = appCtx.getContentResolver().openInputStream(sourceUri)) {
@@ -164,6 +208,14 @@ public final class BackupImportManager {
         }
     }
 
+    /**
+     * Synchronously extracts and validates a backup ZIP from {@code zipInputStream}, enforcing
+     * entry count, path-traversal, uncompressed size, JSON schema, and referential/media checks.
+     *
+     * @param context Android context whose cache directory hosts the staging folder
+     * @param zipInputStream input stream supplying the backup ZIP bytes
+     * @return valid {@link StagedBackup} on success, or invalid descriptor after cleaning up staging files
+     */
     @VisibleForTesting
     public static StagedBackup inspectAndStageZipFromStreamSync(@NonNull Context context,
                                                                 @NonNull InputStream zipInputStream) {
@@ -302,6 +354,14 @@ public final class BackupImportManager {
         }
     }
 
+    /**
+     * Restores a validated {@link StagedBackup} on {@link PitStopDatabase#DB_EXECUTOR} and posts
+     * the {@link RestoreResult} to the main thread.
+     *
+     * @param context Android context used to access the database, settings, and media directories
+     * @param staged previously validated backup staging bundle
+     * @param callback optional callback invoked on the main thread with the restore outcome
+     */
     public static void restoreStagedBackupAsync(@NonNull Context context,
                                                 @NonNull StagedBackup staged,
                                                 @Nullable ResultCallback<RestoreResult> callback) {
@@ -314,10 +374,25 @@ public final class BackupImportManager {
         });
     }
 
+    /**
+     * Synchronously restores a previously validated {@link StagedBackup} with no test hooks.
+     *
+     * @param context Android context used to access the database, settings, and media directories
+     * @param staged previously validated backup staging bundle
+     * @return outcome of the restore operation
+     */
     public static RestoreResult restoreStagedBackupSync(@NonNull Context context, @NonNull StagedBackup staged) {
         return restoreStagedBackupInternal(context, staged, null);
     }
 
+    /**
+     * Test-visible overload delegating to the full restore routine with an in-transaction hook.
+     *
+     * @param context Android context used to access the database, settings, and media directories
+     * @param staged previously validated backup staging bundle
+     * @param postInsertHookInTransaction optional hook executed inside the Room transaction after inserts
+     * @return outcome of the restore operation
+     */
     @VisibleForTesting
     public static RestoreResult restoreStagedBackupInternal(@NonNull Context context,
                                                             @NonNull StagedBackup staged,
@@ -325,6 +400,17 @@ public final class BackupImportManager {
         return restoreStagedBackupInternal(context, staged, null, postInsertHookInTransaction, null);
     }
 
+    /**
+     * Test-visible overload delegating to the full restore routine with pre-commit, in-transaction,
+     * and post-commit hooks.
+     *
+     * @param context Android context used to access the database, settings, and media directories
+     * @param staged previously validated backup staging bundle
+     * @param preDbCommitHook optional hook executed before the Room transaction begins
+     * @param postInsertHookInTransaction optional hook executed inside the Room transaction after inserts
+     * @param postCommitHook optional hook executed after settings are applied post-commit
+     * @return outcome of the restore operation
+     */
     @VisibleForTesting
     public static RestoreResult restoreStagedBackupInternal(@NonNull Context context,
                                                             @NonNull StagedBackup staged,
@@ -335,6 +421,18 @@ public final class BackupImportManager {
                 context, staged, preDbCommitHook, postInsertHookInTransaction, postCommitHook, null);
     }
 
+    /**
+     * Test-visible overload delegating to the full restore routine with pre-commit, in-transaction,
+     * post-commit, and post-cleanup hooks.
+     *
+     * @param context Android context used to access the database, settings, and media directories
+     * @param staged previously validated backup staging bundle
+     * @param preDbCommitHook optional hook executed before the Room transaction begins
+     * @param postInsertHookInTransaction optional hook executed inside the Room transaction after inserts
+     * @param postCommitHook optional hook executed after settings are applied post-commit
+     * @param postCleanupHook optional hook executed after obsolete media cleanup completes
+     * @return outcome of the restore operation
+     */
     @VisibleForTesting
     public static RestoreResult restoreStagedBackupInternal(@NonNull Context context,
                                                             @NonNull StagedBackup staged,

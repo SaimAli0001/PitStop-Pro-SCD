@@ -28,8 +28,20 @@ import java.util.Set;
 /** RecyclerView adapter for Trip History cards (Screen 06) with real lite-mode map preview and Delete action. */
 public class TripHistoryAdapter extends RecyclerView.Adapter<TripHistoryAdapter.ViewHolder> {
 
+    /** Listener invoked when the user opens or requests deletion of a trip card. */
     public interface OnTripClickListener {
+        /**
+         * Called when a trip history card is tapped.
+         *
+         * @param trip the selected trip
+         */
         void onTripClick(Trip trip);
+
+        /**
+         * Called when the user selects Delete Trip from the card overflow menu.
+         *
+         * @param trip the trip to delete
+         */
         default void onDeleteTripClick(Trip trip) {}
     }
 
@@ -38,10 +50,23 @@ public class TripHistoryAdapter extends RecyclerView.Adapter<TripHistoryAdapter.
     private final OnTripClickListener listener;
     private final Set<PitStopRouteMapView> createdMapViews = new HashSet<>();
 
+    /**
+     * Creates a trip history adapter without preloaded route map samples.
+     *
+     * @param trips    the list of trips to display
+     * @param listener callback listener for trip open and delete actions
+     */
     public TripHistoryAdapter(List<Trip> trips, OnTripClickListener listener) {
         this(trips, Collections.emptyMap(), listener);
     }
 
+    /**
+     * Creates a trip history adapter with optional per-trip GPS route samples for map previews.
+     *
+     * @param trips           the list of trips to display
+     * @param samplesByTripId map from trip ID to ordered route {@link LocationSample} points
+     * @param listener        callback listener for trip open and delete actions
+     */
     public TripHistoryAdapter(List<Trip> trips,
                               Map<Long, List<LocationSample>> samplesByTripId,
                               OnTripClickListener listener) {
@@ -50,6 +75,14 @@ public class TripHistoryAdapter extends RecyclerView.Adapter<TripHistoryAdapter.
         this.listener = listener;
     }
 
+    /**
+     * Inflates a new {@link ViewHolder} and initializes its embedded lite-mode map preview when
+     * present in the item layout.
+     *
+     * @param parent   the parent ViewGroup into which the new view will be added
+     * @param viewType the view type of the new view
+     * @return a new {@link ViewHolder} holding the inflated layout
+     */
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -65,6 +98,13 @@ public class TripHistoryAdapter extends RecyclerView.Adapter<TripHistoryAdapter.
         return holder;
     }
 
+    /**
+     * Binds trip metadata, optional route preview polyline, card click listener, and delete menu
+     * for the trip at {@code position}.
+     *
+     * @param holder   the view holder to update
+     * @param position the index of the trip in the backing list
+     */
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Trip trip = trips.get(position);
@@ -106,6 +146,7 @@ public class TripHistoryAdapter extends RecyclerView.Adapter<TripHistoryAdapter.
         });
     }
 
+    /** Pauses, stops, and destroys all tracked map preview views created by this adapter. */
     public void destroyMapViews() {
         for (PitStopRouteMapView mv : createdMapViews) {
             mv.onPause();
@@ -115,6 +156,11 @@ public class TripHistoryAdapter extends RecyclerView.Adapter<TripHistoryAdapter.
         createdMapViews.clear();
     }
 
+    /**
+     * Returns the total number of trips in the adapter.
+     *
+     * @return the size of the trips list
+     */
     @Override
     public int getItemCount() {
         return trips.size();

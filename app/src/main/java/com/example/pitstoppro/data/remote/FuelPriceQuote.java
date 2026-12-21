@@ -29,6 +29,21 @@ public final class FuelPriceQuote {
     @Nullable
     public final String errorMessage;
 
+    /**
+     * Creates an immutable fuel price quote, defaulting {@code productType} to
+     * {@link FuelPriceProductType#UNSUPPORTED} and blank {@code sourceName} to {@code "ek litre"}.
+     *
+     * @param productType mapped fuel product category
+     * @param pricePerLitrePkr pump price in PKR per litre, or {@code null} when unavailable
+     * @param effectiveDate ISO date string indicating when the price took effect, or {@code null}
+     * @param sourceName attribution label for the price source
+     * @param fetchedAtMs epoch timestamp (ms) when the quote was retrieved or created
+     * @param verificationStatus status label such as {@code "verified"}, {@code "unsettled"}, or {@code "unavailable"}
+     * @param unsettled whether the published price is flagged as unsettled
+     * @param fromCache whether the quote originated from local cache
+     * @param staleCache whether the cached quote is past its fresh TTL or used as a fallback
+     * @param errorMessage optional explanation when the quote is unavailable or stale
+     */
     public FuelPriceQuote(FuelPriceProductType productType,
                           @Nullable Double pricePerLitrePkr,
                           @Nullable String effectiveDate,
@@ -51,6 +66,7 @@ public final class FuelPriceQuote {
         this.errorMessage = errorMessage;
     }
 
+    /** Returns {@code true} when the product is supported, settled, and carries a finite positive price. */
     public boolean hasValidPrice() {
         return productType.isSupported()
                 && !unsettled
@@ -59,6 +75,10 @@ public final class FuelPriceQuote {
                 && pricePerLitrePkr > 0.0;
     }
 
+    /**
+     * Formats {@link #effectiveDate} as {@code d MMM yyyy}, returning the trimmed raw text if it
+     * cannot be parsed as an ISO local date or {@code ""} when blank.
+     */
     public String formatEffectiveDateDisplay() {
         if (effectiveDate == null || effectiveDate.trim().isEmpty()) {
             return "";
@@ -71,6 +91,13 @@ public final class FuelPriceQuote {
         }
     }
 
+    /**
+     * Creates an unsupported quote for fuel types without automatic lookup coverage.
+     *
+     * @param nowMs current epoch timestamp (ms)
+     * @param rawFuelType original fuel type label entered by the user
+     * @return unsupported {@link FuelPriceQuote} with {@code null} price
+     */
     public static FuelPriceQuote unsupported(long nowMs, String rawFuelType) {
         return new FuelPriceQuote(
                 FuelPriceProductType.UNSUPPORTED,
@@ -87,6 +114,17 @@ public final class FuelPriceQuote {
                         : "Automatic rate not applicable for " + rawFuelType.trim() + ".");
     }
 
+    /**
+     * Creates an unavailable or unsettled quote carrying no price value.
+     *
+     * @param type mapped fuel product type
+     * @param nowMs current epoch timestamp (ms)
+     * @param effectiveDate last known effective date, or {@code null}
+     * @param unsettled whether the rate is unavailable because it is marked unsettled
+     * @param status status string; defaults to {@code "unsettled"} or {@code "unavailable"} when {@code null}
+     * @param errorMessage human-readable reason for unavailability
+     * @return unavailable {@link FuelPriceQuote} with {@code null} price
+     */
     public static FuelPriceQuote unavailable(FuelPriceProductType type,
                                              long nowMs,
                                              @Nullable String effectiveDate,

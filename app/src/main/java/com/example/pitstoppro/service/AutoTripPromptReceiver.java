@@ -29,12 +29,37 @@ public class AutoTripPromptReceiver extends BroadcastReceiver {
     public static final String EXTRA_TRIP_ID = "extra_auto_trip_id";
     public static final String EXTRA_NOTIFICATION_ID = "extra_auto_notif_id";
 
+    /** Delegate handling user actions dispatched from the auto-drive prompt notification. */
     public interface ActionHandler {
+        /**
+         * Handles user confirmation that they are driving the candidate trip.
+         *
+         * @param tripId candidate trip ID
+         */
         void onConfirm(long tripId);
+
+        /**
+         * Handles user rejection of the candidate trip as non-driving.
+         *
+         * @param tripId candidate trip ID
+         */
         void onReject(long tripId);
+
+        /**
+         * Handles user deferral of the candidate trip decision for later review.
+         *
+         * @param tripId candidate trip ID
+         */
         void onDefer(long tripId);
     }
 
+    /**
+     * Cancels the prompt notification and routes confirm, reject, or defer actions for the
+     * candidate trip, resolving vehicle selection requirements asynchronously on confirmation.
+     *
+     * @param context broadcast context
+     * @param intent broadcast intent carrying the action, trip ID, and notification ID extras
+     */
     @Override
     public void onReceive(Context context, Intent intent) {
         final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
@@ -142,6 +167,14 @@ public class AutoTripPromptReceiver extends BroadcastReceiver {
         });
     }
 
+    /**
+     * Dispatches an auto-drive notification action string to the corresponding {@link ActionHandler} method.
+     *
+     * @param action intent action string
+     * @param tripId candidate trip ID (must be positive)
+     * @param handler target callback handler
+     * @return {@code true} if the action was recognized and dispatched; {@code false} otherwise
+     */
     public static boolean routeAction(String action, long tripId, ActionHandler handler) {
         if (action == null || tripId <= 0 || handler == null) return false;
         if (ACTION_AUTO_YES.equals(action)) {

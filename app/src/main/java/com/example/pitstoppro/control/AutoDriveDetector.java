@@ -23,6 +23,7 @@ public class AutoDriveDetector {
     public static final long STATIONARY_END_DURATION_MS = 180_000L;
     public static final long NON_VEHICLE_STATIONARY_END_DURATION_MS = 90_000L;
 
+    /** Coarsened Activity Recognition motion state consumed by {@link AutoDriveDetector}. */
     public enum ActivityState {
         IN_VEHICLE,
         ON_BICYCLE,
@@ -33,12 +34,14 @@ public class AutoDriveDetector {
         UNKNOWN
     }
 
+    /** Decision outcome indicating whether current motion evidence stays idle, monitors, or promotes driving. */
     public enum DetectionDecision {
         NONE,
         SUPPRESSED_ACTIVITY,
         TRIGGER_CANDIDATE
     }
 
+    /** Timestamped GPS speed and accuracy observation evaluated by the auto-drive state machine. */
     public static final class SpeedObservation {
         public final double speedKmh;
         public final boolean hasSpeed;
@@ -48,6 +51,17 @@ public class AutoDriveDetector {
         public final long timestampMs;
         public final boolean passedSampleFilter;
 
+        /**
+         * Creates a timestamped GPS speed and accuracy observation for candidate evaluation.
+         *
+         * @param speedKmh            measured speed in km/h
+         * @param hasSpeed            whether the location fix included a speed value
+         * @param horizontalAccuracyM horizontal accuracy radius in meters
+         * @param hasSpeedAccuracy    whether the location fix included a speed accuracy estimate
+         * @param speedAccuracyKmh    estimated speed accuracy in km/h
+         * @param timestampMs         observation timestamp in epoch milliseconds
+         * @param passedSampleFilter  whether the fix passed {@link LocationSampleFilter}
+         */
         public SpeedObservation(double speedKmh, boolean hasSpeed, float horizontalAccuracyM,
                                 boolean hasSpeedAccuracy, double speedAccuracyKmh,
                                 long timestampMs, boolean passedSampleFilter) {
@@ -71,6 +85,12 @@ public class AutoDriveDetector {
     private boolean sawStillAfterRejection = false;
     private long stationaryStartedAtMs = -1L;
 
+    /**
+     * Converts a speed from meters per second to kilometers per hour, clamping non-finite or negative values to zero.
+     *
+     * @param speedMetersPerSecond speed in m/s
+     * @return non-negative speed in km/h
+     */
     public static double mpsToKmh(float speedMetersPerSecond) {
         if (!Float.isFinite(speedMetersPerSecond) || speedMetersPerSecond < 0f) {
             return 0.0;
@@ -78,6 +98,7 @@ public class AutoDriveDetector {
         return speedMetersPerSecond * 3.6;
     }
 
+    /** Resets activity state, candidate streak, rejection cooldown, and stationary tracking to initial defaults. */
     public void resetAll() {
         currentActivity = ActivityState.UNKNOWN;
         consecutiveValidCount = 0;
@@ -90,6 +111,7 @@ public class AutoDriveDetector {
         stationaryStartedAtMs = -1L;
     }
 
+    /** Clears the current consecutive high-speed candidate streak without altering activity state or cooldown. */
     public void resetCandidateStreak() {
         consecutiveValidCount = 0;
         highConfidenceStreak = false;
@@ -97,22 +119,43 @@ public class AutoDriveDetector {
         lastAcceptedSpeedAtMs = -1L;
     }
 
+    /** Clears the elapsed stationary timer used by {@link #shouldEndTrip(SpeedObservation)}. */
     public void resetStationaryTimer() {
         stationaryStartedAtMs = -1L;
     }
 
+    /**
+     * Returns the most recent coarsened Activity Recognition state.
+     *
+     * @return current {@link ActivityState}
+     */
     public ActivityState getCurrentActivity() {
         return currentActivity;
     }
 
+    /**
+     * Returns the number of consecutive valid high-speed readings in the active streak.
+     *
+     * @return consecutive valid reading count
+     */
     public int getConsecutiveValidCount() {
         return consecutiveValidCount;
     }
 
+    /**
+     * Returns the timestamp of the last activity transition or stale-still expiry.
+     *
+     * @return epoch milliseconds, or {@code -1} if no transition has been recorded
+     */
     public long getLastActivityChangedAtMs() {
         return lastActivityChangedAtMs;
     }
 
+    /**
+     * Returns the elapsed duration of the current valid high-speed streak.
+     *
+     * @return duration in milliseconds, or {@code 0} if no active streak exists
+     */
     public long getCurrentSustainedDurationMs() {
         if (consecutiveValidCount <= 0 || streakStartedAtMs < 0 || lastAcceptedSpeedAtMs < streakStartedAtMs) {
             return 0L;
@@ -120,6 +163,12 @@ public class AutoDriveDetector {
         return lastAcceptedSpeedAtMs - streakStartedAtMs;
     }
 
+    /**
+     * Checks whether the given activity state suppresses automatic driving detection.
+     *
+     * @param state activity classification to test
+     * @return {@code true} for {@code ON_FOOT}, {@code WALKING}, {@code RUNNING}, or {@code STILL}
+     */
     public static boolean isSuppressedActivity(ActivityState state) {
         return state == ActivityState.ON_FOOT
                 || state == ActivityState.WALKING
@@ -127,20 +176,43 @@ public class AutoDriveDetector {
                 || state == ActivityState.STILL;
     }
 
+    /**
+     * Checks whether automatic candidate triggering is currently suppressed by a prior user rejection cooldown.
+     *
+     * @param nowMs current timestamp in epoch milliseconds
+     * @return {@code true} if {@code nowMs} is before the cooldown expiration
+     */
     public boolean isInRejectionCooldown(long nowMs) {
         return nowMs < cooldownUntilMs;
     }
 
+    /**
+     * Returns the epoch millisecond timestamp until which candidate triggers remain cooled down.
+     *
+     * @return cooldown end timestamp in epoch milliseconds, or {@code 0} if inactive
+     */
     public long getCooldownUntilMs() {
         return cooldownUntilMs;
     }
 
+    /**
+     * Restores a persisted rejection cooldown deadline if it extends past the current deadline.
+     *
+     * @param untilMs persisted cooldown end timestamp in epoch milliseconds
+     */
     public void restoreCooldownUntilMs(long untilMs) {
         if (untilMs > this.cooldownUntilMs) {
             this.cooldownUntilMs = untilMs;
         }
     }
 
+    /**
+     * Updates the detector's activity state and handles streak resets and cooldown clearing after a
+     * {@code STILL} &rarr; {@code IN_VEHICLE} transition.
+     *
+     * @param newState newly observed activity classification (defaults to {@code UNKNOWN} if {@code null})
+     * @param nowMs    transition timestamp in epoch milliseconds
+     */
     public void onActivityChanged(ActivityState newState, long nowMs) {
         ActivityState resolved = newState != null ? newState : ActivityState.UNKNOWN;
         this.currentActivity = resolved;
@@ -157,6 +229,11 @@ public class AutoDriveDetector {
         }
     }
 
+    /**
+     * Starts a rejection cooldown period and resets active candidate and stationary timers.
+     *
+     * @param nowMs rejection timestamp in epoch milliseconds
+     */
     public void onCandidateRejected(long nowMs) {
         cooldownUntilMs = nowMs + REJECTION_COOLDOWN_MS;
         sawStillAfterRejection = false;
@@ -164,6 +241,11 @@ public class AutoDriveDetector {
         resetStationaryTimer();
     }
 
+    /**
+     * Indicates whether an automatic drive candidate requires explicit user confirmation.
+     *
+     * @return always {@code true}
+     */
     public boolean requiresConfirmationForCurrentActivity() {
         // Every automatic candidate requires explicit user confirmation regardless of vehicle vs bicycle.
         return true;
@@ -193,6 +275,14 @@ public class AutoDriveDetector {
         return true;
     }
 
+    /**
+     * Evaluates a GPS speed observation against cooldown, activity suppression, accuracy, and sustained-duration
+     * thresholds to decide whether to trigger an automatic drive candidate.
+     *
+     * @param obs GPS speed observation to evaluate
+     * @return {@link DetectionDecision#TRIGGER_CANDIDATE}, {@link DetectionDecision#SUPPRESSED_ACTIVITY},
+     *         or {@link DetectionDecision#NONE}
+     */
     public DetectionDecision evaluateCandidate(SpeedObservation obs) {
         if (obs == null) {
             resetCandidateStreak();

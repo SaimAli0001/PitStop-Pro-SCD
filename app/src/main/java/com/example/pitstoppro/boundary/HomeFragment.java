@@ -62,6 +62,14 @@ public class HomeFragment extends Fragment {
     private RecyclerView rvRecentActivity;
     private Vehicle currentActiveVehicle;
 
+    /**
+     * Inflates the Home dashboard fragment layout.
+     *
+     * @param inflater           the inflater used to inflate views in the fragment
+     * @param container          the optional parent view that the fragment UI will attach to
+     * @param savedInstanceState previously saved state, if any
+     * @return the inflated root view
+     */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -69,6 +77,13 @@ public class HomeFragment extends Fragment {
         return inflater.inflate(R.layout.fragment_home, container, false);
     }
 
+    /**
+     * Binds dashboard views, empty-state CTA, quick actions, KPI card navigation, and loads initial
+     * dashboard data.
+     *
+     * @param view               the root view returned by {@link #onCreateView}
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -136,12 +151,14 @@ public class HomeFragment extends Fragment {
         bindData();
     }
 
+    /** Reloads active vehicle KPIs, maintenance status, and recent activity whenever the fragment resumes. */
     @Override
     public void onResume() {
         super.onResume();
         bindData();
     }
 
+    /** Loads the dashboard bundle asynchronously and renders the active vehicle summary or empty state. */
     public void bindData() {
         if (!isAdded() || tvHeaderVehicleName == null) return;
         controller.loadDashboardAsync(bundle -> {

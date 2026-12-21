@@ -22,8 +22,22 @@ public final class FuelPriceSnapshot {
     public String dieselSource;
     public boolean dieselUnsettled;
 
+    /** Creates an empty snapshot for JSON deserialization. */
     public FuelPriceSnapshot() {}
 
+    /**
+     * Creates a parsed fuel price snapshot for both petrol and diesel products.
+     *
+     * @param effectiveDate ISO effective date reported by the API
+     * @param dayStatus day-level verification or settlement status
+     * @param fetchedAtMs epoch timestamp (ms) when the payload was fetched
+     * @param petrolPrice parsed petrol pump price in PKR/L, or {@code null}
+     * @param petrolSource petrol source identifier
+     * @param petrolUnsettled whether petrol pricing is marked unsettled
+     * @param dieselPrice parsed diesel pump price in PKR/L, or {@code null}
+     * @param dieselSource diesel source identifier
+     * @param dieselUnsettled whether diesel pricing is marked unsettled
+     */
     public FuelPriceSnapshot(String effectiveDate,
                              String dayStatus,
                              long fetchedAtMs,
@@ -44,6 +58,11 @@ public final class FuelPriceSnapshot {
         this.dieselUnsettled = dieselUnsettled;
     }
 
+    /**
+     * Returns {@code true} if this snapshot contains a settled, finite, positive price for {@code type}.
+     *
+     * @param type fuel product type to inspect
+     */
     public boolean hasValidPriceFor(FuelPriceProductType type) {
         if (type == FuelPriceProductType.PETROL) {
             return !petrolUnsettled && petrolPrice != null && Double.isFinite(petrolPrice) && petrolPrice > 0.0;
@@ -54,17 +73,31 @@ public final class FuelPriceSnapshot {
         return false;
     }
 
+    /**
+     * Returns {@code true} if {@code type} is petrol or diesel and is flagged as unsettled.
+     *
+     * @param type fuel product type to inspect
+     */
     public boolean isUnsettledFor(FuelPriceProductType type) {
         if (type == FuelPriceProductType.PETROL) return petrolUnsettled;
         if (type == FuelPriceProductType.DIESEL) return dieselUnsettled;
         return false;
     }
 
+    /** Returns {@code true} if either petrol or diesel has a valid price in this snapshot. */
     public boolean hasAnyValidPrice() {
         return hasValidPriceFor(FuelPriceProductType.PETROL)
                 || hasValidPriceFor(FuelPriceProductType.DIESEL);
     }
 
+    /**
+     * Converts this snapshot entry for {@code type} into an immutable {@link FuelPriceQuote}.
+     *
+     * @param type fuel product type to extract
+     * @param fromCache whether the quote comes from local cache
+     * @param staleCache whether the cached entry is stale or used as a fallback
+     * @return corresponding {@link FuelPriceQuote}
+     */
     public FuelPriceQuote toQuote(FuelPriceProductType type, boolean fromCache, boolean staleCache) {
         if (type == FuelPriceProductType.UNSUPPORTED) {
             return FuelPriceQuote.unsupported(fetchedAtMs, "");
@@ -107,10 +140,17 @@ public final class FuelPriceSnapshot {
                 null);
     }
 
+    /** Serializes this snapshot to JSON using Gson. */
     public String toJson() {
         return GSON.toJson(this);
     }
 
+    /**
+     * Deserializes a JSON string into a {@link FuelPriceSnapshot}.
+     *
+     * @param json serialized snapshot JSON
+     * @return parsed snapshot, or {@code null} if {@code json} is blank or invalid
+     */
     @Nullable
     public static FuelPriceSnapshot fromJson(String json) {
         if (json == null || json.trim().isEmpty()) {

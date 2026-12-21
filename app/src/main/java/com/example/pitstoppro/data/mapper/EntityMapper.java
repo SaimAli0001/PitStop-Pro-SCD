@@ -45,6 +45,7 @@ public final class EntityMapper {
 
     private EntityMapper() {}
 
+    /** Maps a {@link VehicleEntity} row to a domain {@link Vehicle}, or returns {@code null}. */
     public static Vehicle toDomain(VehicleEntity e) {
         if (e == null) return null;
         Vehicle v = new Vehicle(
@@ -64,6 +65,7 @@ public final class EntityMapper {
         return v;
     }
 
+    /** Maps a domain {@link Vehicle} to a {@link VehicleEntity} row with caller-supplied timestamps. */
     public static VehicleEntity toEntity(Vehicle v, long createdAt, long updatedAt, Long archivedAt) {
         VehicleEntity e = new VehicleEntity();
         e.vehicleId = v.getVehicleId();
@@ -85,6 +87,7 @@ public final class EntityMapper {
         return e;
     }
 
+    /** Maps a joined {@link FuelRecordWithExpense} relation to a domain {@link FuelRecord}, or {@code null}. */
     public static FuelRecord toDomain(FuelRecordWithExpense joined) {
         if (joined == null || joined.expense == null || joined.fuelRecord == null) return null;
         ExpenseEntity ex = joined.expense;
@@ -108,6 +111,7 @@ public final class EntityMapper {
                 f.cycleEconomyKmL);
     }
 
+    /** Maps an {@link ExpenseEntity} row to its matching {@link Expense} subtype, or {@code null}. */
     public static Expense toDomain(ExpenseEntity ex) {
         if (ex == null) return null;
         LocalDateTime dt = PitStopTypeConverters.toLocalDateTime(ex.incurredAt);
@@ -153,6 +157,7 @@ public final class EntityMapper {
                 ex.receiptUri);
     }
 
+    /** Maps a {@link MaintenanceItemEntity} row to a domain {@link MaintenanceItem}, or {@code null}. */
     public static MaintenanceItem toDomain(MaintenanceItemEntity e) {
         if (e == null) return null;
         MaintenanceItem item = new MaintenanceItem(
@@ -174,6 +179,7 @@ public final class EntityMapper {
         return item;
     }
 
+    /** Maps a domain {@link MaintenanceItem} to a persistable {@link MaintenanceItemEntity}. */
     public static MaintenanceItemEntity toEntity(MaintenanceItem item) {
         MaintenanceItemEntity e = new MaintenanceItemEntity();
         e.itemId = item.getItemId();
@@ -194,6 +200,7 @@ public final class EntityMapper {
         return e;
     }
 
+    /** Maps a {@link ServiceRecordEntity} row to a domain {@link ServiceRecord}, or {@code null}. */
     public static ServiceRecord toDomain(ServiceRecordEntity e) {
         if (e == null) return null;
         LocalDateTime dt = PitStopTypeConverters.toLocalDateTime(e.servicedAt);
@@ -212,6 +219,7 @@ public final class EntityMapper {
                 e.workshopName);
     }
 
+    /** Maps a {@link TripEntity} row to a domain {@link Trip} with derived display labels, or {@code null}. */
     public static Trip toDomain(TripEntity e) {
         if (e == null) return null;
         LocalDateTime start = PitStopTypeConverters.toLocalDateTime(e.startedAt);
@@ -253,6 +261,7 @@ public final class EntityMapper {
         return "This Month";
     }
 
+    /** Maps a {@link LocationSampleEntity} row to a domain {@link LocationSample}, or {@code null}. */
     public static LocationSample toDomain(LocationSampleEntity e) {
         if (e == null) return null;
         return new LocationSample(
@@ -266,6 +275,7 @@ public final class EntityMapper {
                 e.accepted);
     }
 
+    /** Maps a {@link ReminderEntity} row to a domain {@link Reminder}, or {@code null}. */
     public static Reminder toDomain(ReminderEntity e) {
         if (e == null) return null;
         return new Reminder(
@@ -281,11 +291,13 @@ public final class EntityMapper {
                 e.createdAt);
     }
 
+    /** Maps a {@link PetrolStationEntity} row to a domain {@link PetrolStation}, or {@code null}. */
     public static PetrolStation toDomain(PetrolStationEntity e) {
         if (e == null) return null;
         return new PetrolStation(e.placeId, e.name, e.latitude, e.longitude, e.address);
     }
 
+    /** Maps a {@link ReceiptDataEntity} row to a domain {@link ReceiptData}, or {@code null}. */
     public static ReceiptData toDomain(ReceiptDataEntity e) {
         if (e == null) return null;
         return new ReceiptData(
@@ -300,6 +312,7 @@ public final class EntityMapper {
                 e.confidence);
     }
 
+    /** Maps a {@link DiagnosticSessionEntity} row to a domain {@link DiagnosticSession}, or {@code null}. */
     public static DiagnosticSession toDomain(DiagnosticSessionEntity e) {
         if (e == null) return null;
         return new DiagnosticSession(

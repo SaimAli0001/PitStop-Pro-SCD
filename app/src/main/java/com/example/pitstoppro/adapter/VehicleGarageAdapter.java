@@ -25,21 +25,58 @@ import java.util.List;
 /** RecyclerView adapter for My Garage vehicle cards (Screen 03). */
 public class VehicleGarageAdapter extends RecyclerView.Adapter<VehicleGarageAdapter.ViewHolder> {
 
+    /** Listener invoked for garage card selection, profile navigation, editing, and deletion. */
     public interface OnVehicleActionListener {
+        /**
+         * Called when the user selects an inactive vehicle card.
+         *
+         * @param vehicle the vehicle to make active
+         */
         void onSelectVehicle(Vehicle vehicle);
+
+        /**
+         * Called when the user opens the profile of the active vehicle.
+         *
+         * @param vehicle the active vehicle whose profile should open
+         */
         void onOpenProfile(Vehicle vehicle);
+
+        /**
+         * Called when the user chooses Edit Vehicle from the card overflow menu.
+         *
+         * @param vehicle the vehicle to edit
+         */
         void onEditVehicle(Vehicle vehicle);
+
+        /**
+         * Called when the user chooses Delete Vehicle from the card overflow menu.
+         *
+         * @param vehicle the vehicle to delete
+         */
         void onDeleteVehicle(Vehicle vehicle);
     }
 
     private final List<Vehicle> vehicles;
     private final OnVehicleActionListener listener;
 
+    /**
+     * Creates an adapter for displaying garage vehicle cards.
+     *
+     * @param vehicles the list of vehicles to display
+     * @param listener callback listener for vehicle actions
+     */
     public VehicleGarageAdapter(List<Vehicle> vehicles, OnVehicleActionListener listener) {
         this.vehicles = vehicles;
         this.listener = listener;
     }
 
+    /**
+     * Inflates a new {@link ViewHolder} for a garage vehicle card.
+     *
+     * @param parent   the parent ViewGroup into which the new view will be added
+     * @param viewType the view type of the new view
+     * @return a new {@link ViewHolder} holding the inflated layout
+     */
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -48,6 +85,13 @@ public class VehicleGarageAdapter extends RecyclerView.Adapter<VehicleGarageAdap
         return new ViewHolder(view);
     }
 
+    /**
+     * Binds vehicle photo or placeholder, active highlight, metadata, maintenance status badge,
+     * card tap action, and overflow menu for the vehicle at {@code position}.
+     *
+     * @param holder   the view holder to populate
+     * @param position the index of the vehicle in the backing list
+     */
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Vehicle v = vehicles.get(position);
@@ -140,6 +184,11 @@ public class VehicleGarageAdapter extends RecyclerView.Adapter<VehicleGarageAdap
         popup.show();
     }
 
+    /**
+     * Returns the total number of vehicles in the garage list.
+     *
+     * @return the size of the vehicles list
+     */
     @Override
     public int getItemCount() {
         return vehicles.size();

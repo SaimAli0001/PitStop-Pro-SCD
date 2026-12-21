@@ -12,6 +12,16 @@ public class ArchivedVehicleSummary {
     public final int maintenanceCount;
     public final int expenseCount;
 
+    /**
+     * Creates a summary snapshot for an archived vehicle and its preserved child record counts.
+     *
+     * @param vehicle archived vehicle domain object
+     * @param archivedAtMillis epoch timestamp (ms) when archived, or {@code null} if unknown
+     * @param tripCount number of preserved trips
+     * @param fuelCount number of preserved fuel records
+     * @param maintenanceCount number of preserved maintenance items
+     * @param expenseCount number of preserved expenses
+     */
     public ArchivedVehicleSummary(Vehicle vehicle,
                                   Long archivedAtMillis,
                                   int tripCount,

@@ -32,18 +32,54 @@ public class StationPromptActionReceiver extends BroadcastReceiver {
     public static final String EXTRA_STATION_TRIP_ID = Constants.EXTRA_STATION_TRIP_ID;
     public static final String EXTRA_EVENT_TIMESTAMP = Constants.EXTRA_STATION_EVENT_TS;
 
+    /** Delegate handling user actions dispatched from the petrol station dwell notification. */
     public interface ActionHandler {
+        /**
+         * Handles confirmation that the user refuelled at the prompted station.
+         *
+         * @param placeId station place identifier
+         * @param stationName station display name
+         * @param vehicleId associated vehicle ID, or {@code -1} if unspecified
+         */
         void onYesRefuelled(String placeId, String stationName, long vehicleId);
+
+        /**
+         * Handles dismissal indicating the user did not refuel.
+         *
+         * @param placeId station place identifier
+         */
         void onNoDeclined(String placeId);
+
+        /**
+         * Handles snoozing the station prompt for later.
+         *
+         * @param placeId station place identifier
+         */
         void onLaterSnoozed(String placeId);
     }
 
+    /**
+     * Captures the active lifecycle generation and delegates handling to
+     * {@link #handleIntentForGeneration(Context, Intent, long)}.
+     *
+     * @param context broadcast context
+     * @param intent broadcast intent carrying the action and station extras
+     */
     @Override
     public void onReceive(Context context, Intent intent) {
         final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
         handleIntentForGeneration(context, intent, capturedGen);
     }
 
+    /**
+     * Validates the lifecycle generation, merges missing extras from any persisted
+     * {@link PendingStationEvent}, cancels the station prompt notification, and routes the action.
+     *
+     * @param context Android context
+     * @param intent intent containing the station prompt action and extras
+     * @param capturedGen lifecycle generation captured on receipt
+     * @return {@code true} if the action was recognized and handled; {@code false} otherwise
+     */
     @VisibleForTesting
     public static boolean handleIntentForGeneration(Context context, Intent intent, long capturedGen) {
         if (context == null || intent == null || intent.getAction() == null) return false;
@@ -151,6 +187,16 @@ public class StationPromptActionReceiver extends BroadcastReceiver {
         });
     }
 
+    /**
+     * Dispatches a station prompt action string to the corresponding {@link ActionHandler} method.
+     *
+     * @param action intent action string
+     * @param placeId station place identifier
+     * @param stationName station display name
+     * @param vehicleId associated vehicle ID
+     * @param handler target callback handler
+     * @return {@code true} if the action was recognized and dispatched; {@code false} otherwise
+     */
     public static boolean routeAction(String action, String placeId, String stationName,
                                       long vehicleId, ActionHandler handler) {
         if (action == null || handler == null) return false;

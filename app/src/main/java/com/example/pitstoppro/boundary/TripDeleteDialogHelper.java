@@ -11,6 +11,15 @@ import com.example.pitstoppro.entity.Trip;
 public final class TripDeleteDialogHelper {
     private TripDeleteDialogHelper() {}
 
+    /**
+     * Shows an explicit confirmation dialog before deleting {@code trip} and recalculating the
+     * vehicle's odometer.
+     *
+     * @param context    the hosting context used to display the dialog and toasts
+     * @param trip       the trip to delete
+     * @param controller the controller used to perform asynchronous deletion
+     * @param onDeleted  optional callback invoked if deletion succeeds
+     */
     public static void show(Context context, Trip trip, TripTrackingController controller, Runnable onDeleted) {
         if (context == null || trip == null || controller == null) return;
         new AlertDialog.Builder(context)

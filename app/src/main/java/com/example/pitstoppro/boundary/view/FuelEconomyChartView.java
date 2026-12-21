@@ -27,21 +27,45 @@ public class FuelEconomyChartView extends View {
     private float[] values = new float[0];
     private String[] labels = new String[0];
 
+    /**
+     * Constructs a fuel economy chart view programmatically.
+     *
+     * @param context the hosting context
+     */
     public FuelEconomyChartView(Context context) {
         super(context);
         init(context);
     }
 
+    /**
+     * Constructs a fuel economy chart view from XML attributes.
+     *
+     * @param context the hosting context
+     * @param attrs   attribute set from XML inflation
+     */
     public FuelEconomyChartView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         init(context);
     }
 
+    /**
+     * Constructs a fuel economy chart view from XML attributes and a default style attribute.
+     *
+     * @param context      the hosting context
+     * @param attrs        attribute set from XML inflation
+     * @param defStyleAttr default style attribute in the current theme
+     */
     public FuelEconomyChartView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         init(context);
     }
 
+    /**
+     * Replaces the plotted fuel-cycle economy values and X-axis labels, then requests a redraw.
+     *
+     * @param cycleValues economy values in km/L ordered oldest to newest (cleared if null or empty)
+     * @param cycleLabels corresponding X-axis labels for each plotted cycle
+     */
     public void setCycleData(java.util.List<Float> cycleValues, java.util.List<String> cycleLabels) {
         if (cycleValues == null || cycleValues.isEmpty()) {
             this.values = new float[0];

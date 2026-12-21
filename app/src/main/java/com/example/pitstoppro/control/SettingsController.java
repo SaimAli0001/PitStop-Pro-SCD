@@ -13,12 +13,21 @@ import com.example.pitstoppro.data.repository.ResultCallback;
  */
 public class SettingsController {
 
+    /** Outcome summary for a local SAF backup archive export. */
     public static final class BackupExportSummary {
         public final boolean success;
         public final int recordCount;
         public final int mediaCount;
         public final String errorMessage;
 
+        /**
+         * Creates a backup export summary.
+         *
+         * @param success      whether the export succeeded
+         * @param recordCount  number of data records exported
+         * @param mediaCount   number of attached media files exported
+         * @param errorMessage error detail when failed, or empty string
+         */
         public BackupExportSummary(boolean success, int recordCount, int mediaCount, String errorMessage) {
             this.success = success;
             this.recordCount = recordCount;
@@ -27,6 +36,7 @@ public class SettingsController {
         }
     }
 
+    /** Preview metadata for a validated, staged backup archive awaiting restore confirmation. */
     public static final class StagedBackupPreview {
         private final AppDataRepository.StagedBackupHandle handle;
         public final boolean valid;
@@ -65,12 +75,21 @@ public class SettingsController {
         }
     }
 
+    /** Outcome summary for restoring a staged backup archive into local storage. */
     public static final class BackupRestoreSummary {
         public final boolean success;
         public final int restoredRecordCount;
         public final int restoredMediaCount;
         public final String errorMessage;
 
+        /**
+         * Creates a backup restore summary.
+         *
+         * @param success              whether the restore succeeded
+         * @param restoredRecordCount  number of records restored
+         * @param restoredMediaCount   number of media files restored
+         * @param errorMessage         error detail when failed, or empty string
+         */
         public BackupRestoreSummary(boolean success, int restoredRecordCount, int restoredMediaCount, String errorMessage) {
             this.success = success;
             this.restoredRecordCount = restoredRecordCount;
@@ -79,50 +98,81 @@ public class SettingsController {
         }
     }
 
+    /**
+     * Ensures {@link RepositoryProvider} is initialized using the application context.
+     *
+     * @param context Android context, ignored if {@code null}
+     */
     public void ensureInitialized(Context context) {
         if (context != null) {
             RepositoryProvider.init(context.getApplicationContext());
         }
     }
 
+    /** @return {@code true} if repositories are initialized and automatic trip tracking is enabled */
     public boolean isAutoTripTrackingEnabled() {
         return RepositoryProvider.isInitialized()
                 && RepositoryProvider.get().getSettings().isAutoTripTracking();
     }
 
+    /**
+     * Updates the persisted automatic trip tracking preference.
+     *
+     * @param enabled {@code true} to enable automatic trip tracking
+     */
     public void setAutoTripTrackingEnabled(boolean enabled) {
         if (RepositoryProvider.isInitialized()) {
             RepositoryProvider.get().getSettings().setAutoTripTracking(enabled);
         }
     }
 
+    /** @return {@code true} if repositories are initialized and petrol station prompts are enabled */
     public boolean isPetrolStationPromptsEnabled() {
         return RepositoryProvider.isInitialized()
                 && RepositoryProvider.get().getSettings().isPetrolStationPrompts();
     }
 
+    /**
+     * Updates the persisted petrol station prompt preference.
+     *
+     * @param enabled {@code true} to enable petrol station dwell prompts
+     */
     public void setPetrolStationPromptsEnabled(boolean enabled) {
         if (RepositoryProvider.isInitialized()) {
             RepositoryProvider.get().getSettings().setPetrolStationPrompts(enabled);
         }
     }
 
+    /** @return {@code true} if repositories are initialized and maintenance alerts are enabled */
     public boolean isMaintenanceAlertsEnabled() {
         return RepositoryProvider.isInitialized()
                 && RepositoryProvider.get().getSettings().isMaintenanceAlerts();
     }
 
+    /**
+     * Updates the persisted maintenance alerts preference.
+     *
+     * @param enabled {@code true} to enable maintenance due alerts
+     */
     public void setMaintenanceAlertsEnabled(boolean enabled) {
         if (RepositoryProvider.isInitialized()) {
             RepositoryProvider.get().getSettings().setMaintenanceAlerts(enabled);
         }
     }
 
+    /** @return {@code true} if a backup restore operation is currently executing */
     public boolean isBackupRestoreInProgress() {
         return RepositoryProvider.isInitialized()
                 && RepositoryProvider.get().getAppData().isBackupRestoreInProgress();
     }
 
+    /**
+     * Exports all local application data and media to a SAF destination URI asynchronously.
+     *
+     * @param context        Android context used to initialize repositories
+     * @param destinationUri SAF destination document URI
+     * @param callback       receives the {@link BackupExportSummary}, or may be {@code null}
+     */
     public void exportAllDataBackupAsync(Context context, Uri destinationUri, ResultCallback<BackupExportSummary> callback) {
         ensureInitialized(context);
         if (!RepositoryProvider.isInitialized()) {
@@ -139,6 +189,14 @@ public class SettingsController {
         });
     }
 
+    /**
+     * Exports a single vehicle's data and media to a SAF destination URI asynchronously.
+     *
+     * @param context        Android context used to initialize repositories
+     * @param vehicleId      identifier of the vehicle to export
+     * @param destinationUri SAF destination document URI
+     * @param callback       receives the {@link BackupExportSummary}, or may be {@code null}
+     */
     public void exportVehicleBackupAsync(Context context, long vehicleId, Uri destinationUri, ResultCallback<BackupExportSummary> callback) {
         ensureInitialized(context);
         if (!RepositoryProvider.isInitialized()) {
@@ -155,6 +213,13 @@ public class SettingsController {
         });
     }
 
+    /**
+     * Reads, validates, and stages a backup archive from a SAF URI asynchronously for preview before restore.
+     *
+     * @param context   Android context used to initialize repositories
+     * @param sourceUri SAF source document URI
+     * @param callback  receives the {@link StagedBackupPreview}, or may be {@code null}
+     */
     public void inspectAndStageBackupAsync(Context context, Uri sourceUri, ResultCallback<StagedBackupPreview> callback) {
         ensureInitialized(context);
         if (!RepositoryProvider.isInitialized()) {
@@ -168,6 +233,13 @@ public class SettingsController {
         });
     }
 
+    /**
+     * Restores a previously staged backup preview into local storage asynchronously.
+     *
+     * @param context  Android context used to initialize repositories
+     * @param preview  staged backup preview returned by {@link #inspectAndStageBackupAsync}
+     * @param callback receives the {@link BackupRestoreSummary}, or may be {@code null}
+     */
     public void restoreStagedBackupAsync(Context context, StagedBackupPreview preview, ResultCallback<BackupRestoreSummary> callback) {
         ensureInitialized(context);
         if (!RepositoryProvider.isInitialized() || preview == null || preview.handle == null) {
@@ -186,18 +258,32 @@ public class SettingsController {
         });
     }
 
+    /**
+     * Deletes temporary files associated with a staged backup preview if present.
+     *
+     * @param preview staged backup preview to clean up
+     */
     public void cancelStagedBackup(StagedBackupPreview preview) {
         if (RepositoryProvider.isInitialized() && preview != null && preview.handle != null) {
             RepositoryProvider.get().getAppData().cleanupStagedBackup(preview.handle);
         }
     }
 
+    /** Outcome summary for exporting fuel or expense records to CSV via SAF. */
     public static final class CsvExportSummary {
         public final boolean success;
         public final int rowCount;
         public final boolean emptyDataset;
         public final String errorMessage;
 
+        /**
+         * Creates a CSV export summary.
+         *
+         * @param success      whether the export succeeded
+         * @param rowCount     number of data rows written
+         * @param emptyDataset {@code true} if the source dataset had no rows
+         * @param errorMessage error detail when failed, or empty string
+         */
         public CsvExportSummary(boolean success, int rowCount, boolean emptyDataset, String errorMessage) {
             this.success = success;
             this.rowCount = rowCount;
@@ -206,6 +292,13 @@ public class SettingsController {
         }
     }
 
+    /**
+     * Exports the active vehicle's fuel history as CSV to a SAF URI asynchronously.
+     *
+     * @param context        Android context used to initialize repositories
+     * @param destinationUri SAF destination document URI
+     * @param callback       receives the {@link CsvExportSummary}, or may be {@code null}
+     */
     public void exportActiveVehicleFuelCsvAsync(Context context, Uri destinationUri, ResultCallback<CsvExportSummary> callback) {
         ensureInitialized(context);
         if (!RepositoryProvider.isInitialized()) {
@@ -222,6 +315,13 @@ public class SettingsController {
         });
     }
 
+    /**
+     * Exports the active vehicle's expenses as CSV to a SAF URI asynchronously.
+     *
+     * @param context        Android context used to initialize repositories
+     * @param destinationUri SAF destination document URI
+     * @param callback       receives the {@link CsvExportSummary}, or may be {@code null}
+     */
     public void exportActiveVehicleExpensesCsvAsync(Context context, Uri destinationUri, ResultCallback<CsvExportSummary> callback) {
         ensureInitialized(context);
         if (!RepositoryProvider.isInitialized()) {
@@ -238,6 +338,13 @@ public class SettingsController {
         });
     }
 
+    /**
+     * Generates a CSV string of fuel records for the given vehicle asynchronously.
+     *
+     * @param context   Android context used to initialize repositories
+     * @param vehicleId identifier of the vehicle
+     * @param callback  receives the CSV text, or an empty string if uninitialized
+     */
     public void exportVehicleFuelCsvAsync(Context context, long vehicleId, ResultCallback<String> callback) {
         ensureInitialized(context);
         if (!RepositoryProvider.isInitialized()) {
@@ -247,6 +354,13 @@ public class SettingsController {
         RepositoryProvider.get().getAppData().exportVehicleFuelCsvAsync(vehicleId, callback);
     }
 
+    /**
+     * Generates a CSV string of expenses for the given vehicle asynchronously.
+     *
+     * @param context   Android context used to initialize repositories
+     * @param vehicleId identifier of the vehicle
+     * @param callback  receives the CSV text, or an empty string if uninitialized
+     */
     public void exportVehicleExpensesCsvAsync(Context context, long vehicleId, ResultCallback<String> callback) {
         ensureInitialized(context);
         if (!RepositoryProvider.isInitialized()) {
@@ -256,6 +370,12 @@ public class SettingsController {
         RepositoryProvider.get().getAppData().exportVehicleExpensesCsvAsync(vehicleId, callback);
     }
 
+    /**
+     * Clears all locally persisted application data asynchronously.
+     *
+     * @param context Android context used to initialize repositories
+     * @param onDone  optional completion callback
+     */
     public void clearAllLocalDataAsync(Context context, Runnable onDone) {
         ensureInitialized(context);
         if (!RepositoryProvider.isInitialized()) {

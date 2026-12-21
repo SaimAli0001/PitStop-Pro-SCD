@@ -67,10 +67,16 @@ public class DashboardActivity extends AppCompatActivity {
         outState.putInt(KEY_CURRENT_TAB, currentTab);
     }
 
+    /**
+     * Returns the controller backing dashboard summary and vehicle selection actions.
+     *
+     * @return the {@link DashboardController} instance
+     */
     public DashboardController getDashboardController() {
         return dashboardController;
     }
 
+    /** Rebinds the currently attached {@link HomeFragment} summary if the activity is active. */
     public void displaySummary() {
         if (isFinishing() || isDestroyed()) return;
         for (Fragment f : getSupportFragmentManager().getFragments()) {
@@ -80,6 +86,11 @@ public class DashboardActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Sets the active vehicle asynchronously and refreshes attached tab fragments on completion.
+     *
+     * @param vehicleId the ID of the vehicle to select
+     */
     public void selectVehicle(long vehicleId) {
         dashboardController.selectVehicleAsync(vehicleId, () -> {
             if (!isFinishing() && !isDestroyed()) {
@@ -88,6 +99,14 @@ public class DashboardActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Switches the main fragment container and bottom navigation highlight to {@code tabIndex},
+     * optionally selecting a sub-tab when navigating to {@link RecordsFragment}.
+     *
+     * @param tabIndex      the target top-level tab constant from {@link Constants}
+     * @param recordsSubTab sub-tab index to activate for Records, or a negative value to keep the
+     *                      current sub-tab
+     */
     public void navigateToTab(int tabIndex, int recordsSubTab) {
         currentTab = tabIndex;
         BottomNavHelper.setup(rootView, currentTab, selected -> navigateToTab(selected, -1));

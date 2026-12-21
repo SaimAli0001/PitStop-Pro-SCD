@@ -2,6 +2,9 @@ import java.util.Properties
 import com.github.spotbugs.snom.SpotBugsTask
 import org.gradle.api.plugins.quality.Checkstyle
 import org.gradle.api.plugins.quality.Pmd
+import org.gradle.api.tasks.javadoc.Javadoc
+import org.gradle.external.javadoc.JavadocMemberLevel
+import org.gradle.external.javadoc.StandardJavadocDocletOptions
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
 import org.gradle.testing.jacoco.tasks.JacocoReport
@@ -340,6 +343,65 @@ tasks.register("staticAnalysis") {
     group = "verification"
     description = "Runs Checkstyle, PMD, and SpotBugs static analysis and generates XML/HTML reports."
     dependsOn("checkstyleMain", "pmdMain", "spotbugsDebug")
+}
+
+// -----------------------------------------------------------------------------
+// SCD Phase E — HTML Javadoc Generation (public production API)
+// -----------------------------------------------------------------------------
+tasks.register<Javadoc>("generateDebugJavadoc") {
+    group = "documentation"
+    description = "Generates HTML Javadoc for production Java sources in app/build/docs/javadoc/."
+    val debugCompileClassesJars = configurations.named("debugCompileClasspath").map { cfg ->
+        cfg.incoming.artifactView {
+            attributes {
+                attribute(Attribute.of("artifactType", String::class.java), "android-classes-jar")
+            }
+        }.files
+    }
+    val debugRClassJar = layout.buildDirectory.file("intermediates/compile_r_class_jar/debug/generateDebugRFile/R.jar")
+    dependsOn("compileDebugJavaWithJavac", "generateDebugRFile")
+    javadocTool.set(javaToolchains.javadocToolFor {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    })
+    source = fileTree(mainJavaSrcDir) {
+        include("**/*.java")
+    }
+    setDestinationDir(layout.buildDirectory.dir("docs/javadoc").get().asFile)
+    classpath = files(
+        debugClassesDir,
+        debugCompileClassesJars,
+        debugRClassJar,
+        androidComponents.sdkComponents.bootClasspath
+    )
+    isFailOnError = true
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        charSet = "UTF-8"
+        docEncoding = "UTF-8"
+        memberLevel = JavadocMemberLevel.PUBLIC
+        windowTitle = "PitStop Pro SCD API Documentation"
+        docTitle = "PitStop Pro SCD — Public Application API"
+        noTimestamp(true)
+        addBooleanOption("Xdoclint:all,-missing", true)
+    }
+}
+
+tasks.register<Checkstyle>("verifyJavadocCompleteness") {
+    group = "verification"
+    description = "Fails if any public class, interface, enum, constructor, or method lacks Javadoc."
+    source = fileTree(mainJavaSrcDir) {
+        include("**/*.java")
+    }
+    classpath = files()
+    configFile = rootProject.file("config/checkstyle/javadoc-completeness.xml")
+    isIgnoreFailures = false
+    isShowViolations = false
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/checkstyle/javadoc-completeness.xml"))
+        html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.file("reports/checkstyle/javadoc-completeness.html"))
+    }
 }
 
 dependencies {

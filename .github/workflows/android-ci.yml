@@ -54,7 +54,7 @@ jobs:
           AI_BACKEND_ACCESS_TOKEN: ci-test-placeholder-token
           AI_BACKEND_RELEASE_URL: https://release.example.invalid/
           AI_BACKEND_RELEASE_ACCESS_TOKEN: ci-release-placeholder-token
-        run: ./gradlew testDebugUnitTest jacocoTestReport jacocoCoreCoverageVerification staticAnalysis assembleDebug --no-daemon --console=plain
+        run: ./gradlew testDebugUnitTest jacocoTestReport jacocoCoreCoverageVerification staticAnalysis verifyJavadocCompleteness generateDebugJavadoc assembleDebug --no-daemon --console=plain
 
       - name: Publish job summary and verify zero Checkstyle errors
         if: always()
@@ -189,6 +189,15 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload Javadoc HTML artifact
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pitstop-pro-javadoc
+          path: app/build/docs/javadoc/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload test, coverage, and static-analysis reports
         if: always()

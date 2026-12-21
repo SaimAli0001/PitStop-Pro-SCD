@@ -8,6 +8,11 @@ import androidx.room.PrimaryKey;
 
 import java.math.BigDecimal;
 
+/**
+ * Room entity mapping table {@code service_records}, storing completed maintenance/workshop events
+ * optionally linked to a {@link MaintenanceItemEntity} and a unique {@link ExpenseEntity}.
+ * Cascades on delete of {@link VehicleEntity} and sets optional links to NULL when removed.
+ */
 @Entity(
         tableName = "service_records",
         foreignKeys = {

@@ -29,16 +29,35 @@ public final class ActivityTransitionManager {
     private static final int REQUEST_CODE = 6201;
     private static volatile Runnable sUnregisterObserverForTesting;
 
+    /**
+     * Installs an optional test observer invoked whenever {@link #unregister(Context)} runs.
+     *
+     * @param observer callback to run during unregister, or {@code null} to clear
+     */
     @VisibleForTesting
     public static void setUnregisterObserverForTesting(@Nullable Runnable observer) {
         sUnregisterObserverForTesting = observer;
     }
 
+    /**
+     * Checks whether a previously captured lifecycle generation is still active.
+     *
+     * @param capturedGen generation token obtained from {@link AppLifecycleQuiesceCoordinator#currentGeneration()}
+     * @return {@code true} if no quiesce or epoch advance has invalidated {@code capturedGen}
+     */
     @VisibleForTesting
     public static boolean isRegistrationGenerationActive(long capturedGen) {
         return AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen);
     }
 
+    /**
+     * Handles a Play Services registration success callback, immediately unregistering if the
+     * lifecycle generation was invalidated while the request was in flight.
+     *
+     * @param context Android context used to unregister stale transitions
+     * @param capturedGen lifecycle generation captured before issuing the request
+     * @param callback optional listener receiving the final registration outcome
+     */
     @VisibleForTesting
     public static void handleRegistrationSuccess(Context context, long capturedGen, RegistrationCallback callback) {
         if (!AppLifecycleQuiesceCoordinator.isGenerationActive(capturedGen)) {
@@ -52,12 +71,26 @@ public final class ActivityTransitionManager {
         if (callback != null) callback.onRegistrationResult(true, "Registration succeeded");
     }
 
+    /** Callback invoked after attempting to register Activity Recognition transitions. */
     public interface RegistrationCallback {
+        /**
+         * Reports the outcome of an Activity Recognition transition registration attempt.
+         *
+         * @param success {@code true} if transitions were registered successfully
+         * @param statusDetail human-readable status or error message
+         */
         void onRegistrationResult(boolean success, String statusDetail);
     }
 
     private ActivityTransitionManager() {}
 
+    /**
+     * Checks whether the app holds {@code ACTIVITY_RECOGNITION} permission (always {@code true}
+     * prior to Android 10 / API 29).
+     *
+     * @param context Android context for permission lookup
+     * @return {@code true} if transition updates are permitted; {@code false} if {@code context} is {@code null} or denied
+     */
     public static boolean hasActivityRecognitionPermission(Context context) {
         if (context == null) return false;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true;
@@ -65,10 +98,23 @@ public final class ActivityTransitionManager {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * Requests Activity Recognition transition updates if permission is granted and no lifecycle
+     * quiesce is active, without a caller callback.
+     *
+     * @param context Android context used to register with Play Services
+     */
     public static void registerIfPermitted(Context context) {
         registerIfPermitted(context, null);
     }
 
+    /**
+     * Requests ENTER and EXIT Activity Recognition transition updates across supported activity
+     * types when permission is granted and the lifecycle generation remains active.
+     *
+     * @param context Android context used to register with Play Services
+     * @param callback optional listener receiving the synchronous rejection or async Play Services result
+     */
     public static void registerIfPermitted(Context context, RegistrationCallback callback) {
         final long capturedGen = AppLifecycleQuiesceCoordinator.currentGeneration();
         long now = System.currentTimeMillis();
@@ -129,6 +175,14 @@ public final class ActivityTransitionManager {
         }
     }
 
+    /**
+     * Records an Activity Recognition registration outcome in {@link AutoDriveDiagnostics}.
+     *
+     * @param hasPermission whether {@code ACTIVITY_RECOGNITION} permission was available
+     * @param succeeded whether Play Services accepted the registration request
+     * @param errorMessage optional error description when registration did not succeed
+     * @return {@code true} only when {@code hasPermission} and {@code succeeded} are both {@code true}
+     */
     public static boolean recordRegistrationOutcome(boolean hasPermission, boolean succeeded, String errorMessage) {
         long now = System.currentTimeMillis();
         if (!hasPermission) {
@@ -154,6 +208,12 @@ public final class ActivityTransitionManager {
                 .build();
     }
 
+    /**
+     * Removes registered Activity Recognition transition updates when permitted, recording the
+     * result in {@link AutoDriveDiagnostics} and notifying any test observer first.
+     *
+     * @param context Android context used to unregister from Play Services
+     */
     public static void unregister(Context context) {
         if (context == null) return;
         Runnable observer = sUnregisterObserverForTesting;

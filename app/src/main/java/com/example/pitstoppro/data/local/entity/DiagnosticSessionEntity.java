@@ -8,6 +8,11 @@ import androidx.room.PrimaryKey;
 
 import java.util.List;
 
+/**
+ * Room entity mapping table {@code diagnostic_sessions}, storing AI vehicle-care questions,
+ * sanitized vehicle context snapshots, structured guidance, and provider status.
+ * Cascades on delete of the owning {@link VehicleEntity}.
+ */
 @Entity(
         tableName = "diagnostic_sessions",
         foreignKeys = @ForeignKey(

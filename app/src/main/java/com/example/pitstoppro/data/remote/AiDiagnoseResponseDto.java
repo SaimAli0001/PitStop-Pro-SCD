@@ -28,6 +28,7 @@ public class AiDiagnoseResponseDto {
     @SerializedName("status")
     public String status;
 
+    /** Health-check response DTO returned by the FastAPI backend {@code /health} endpoint. */
     public static class HealthResponseDto {
         @SerializedName("status")
         public String status;

@@ -15,6 +15,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class LocalStationDatasetProvider implements StationLookupProvider {
     private final List<StationInfo> stations = new CopyOnWriteArrayList<>();
 
+    /**
+     * Creates a provider pre-populated with reference fuel stations across Islamabad, Rawalpindi,
+     * Lahore, and Karachi.
+     */
     public LocalStationDatasetProvider() {
         // Major Islamabad / Rawalpindi / Lahore / Karachi reference coordinates (configurable at runtime).
         registerStation("local_isb_pso_f7", "PSO F-7 Markaz", "PSO", 33.7215, 73.0561, "Islamabad");
@@ -30,21 +34,50 @@ public class LocalStationDatasetProvider implements StationLookupProvider {
         registerStation("local_khi_hascol_naz", "Hascol Nazimabad", "Hascol", 24.9180, 67.0320, "Karachi");
     }
 
+    /**
+     * Creates a provider initialized with the supplied custom stations instead of the built-in dataset.
+     *
+     * @param customStations initial station entries to add, or {@code null} for an empty provider
+     */
     public LocalStationDatasetProvider(List<StationInfo> customStations) {
         if (customStations != null) {
             stations.addAll(customStations);
         }
     }
 
+    /**
+     * Appends a fuel station entry to the in-memory dataset with zero initial distance.
+     *
+     * @param placeId unique station identifier
+     * @param name display name of the station
+     * @param brand fuel brand label
+     * @param latitude WGS84 latitude in degrees
+     * @param longitude WGS84 longitude in degrees
+     * @param city city name
+     */
     public void registerStation(String placeId, String name, String brand,
                                 double latitude, double longitude, String city) {
         stations.add(new StationInfo(placeId, name, brand, latitude, longitude, city, 0.0));
     }
 
+    /**
+     * Returns a snapshot copy of all configured fuel stations in this provider.
+     *
+     * @return list of configured {@link StationInfo} records
+     */
     public List<StationInfo> getConfiguredStations() {
         return new ArrayList<>(stations);
     }
 
+    /**
+     * Returns the closest configured station within {@code radiusMeters} using haversine distance,
+     * populated with the computed distance in meters.
+     *
+     * @param latitude query latitude in degrees
+     * @param longitude query longitude in degrees
+     * @param radiusMeters maximum search radius in meters
+     * @return nearest matching {@link StationInfo}, or {@code null} if none lie within the radius
+     */
     @Nullable
     @Override
     public StationInfo findNearestStation(double latitude, double longitude, double radiusMeters) {

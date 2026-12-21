@@ -27,10 +27,19 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class PitStopApplication extends Application {
     private static final AtomicInteger STARTED_ACTIVITY_COUNT = new AtomicInteger(0);
 
+    /**
+     * Returns whether at least one activity in the application is currently started.
+     *
+     * @return {@code true} if the started-activity count is greater than zero
+     */
     public static boolean isAppInForeground() {
         return STARTED_ACTIVITY_COUNT.get() > 0;
     }
 
+    /**
+     * Initializes MapLibre, repositories, notification channels, foreground-visibility tracking,
+     * automatic Activity Recognition registration (when enabled), and daily maintenance alert work.
+     */
     @Override
     public void onCreate() {
         super.onCreate();

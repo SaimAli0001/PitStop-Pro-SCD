@@ -33,6 +33,14 @@ public class GarageFragment extends Fragment {
     private TextView btnArchivedEmpty;
     private TextView btnArchivedList;
 
+    /**
+     * Inflates the My Garage fragment layout.
+     *
+     * @param inflater           the inflater used to inflate views in the fragment
+     * @param container          the optional parent view that the fragment UI will attach to
+     * @param savedInstanceState previously saved state, if any
+     * @return the inflated root view
+     */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -40,6 +48,13 @@ public class GarageFragment extends Fragment {
         return inflater.inflate(R.layout.fragment_garage, container, false);
     }
 
+    /**
+     * Binds garage views, navigation actions for notifications, settings, adding vehicles, and
+     * viewing archived vehicles, then loads the vehicle list.
+     *
+     * @param view               the root view returned by {@link #onCreateView}
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -67,12 +82,14 @@ public class GarageFragment extends Fragment {
         bindData();
     }
 
+    /** Reloads the garage vehicle list and archived count whenever the fragment resumes. */
     @Override
     public void onResume() {
         super.onResume();
         bindData();
     }
 
+    /** Loads active and archived vehicle counts and binds {@link VehicleGarageAdapter} to the list. */
     public void bindData() {
         if (!isAdded() || rvGarage == null) return;
         controller.getGarageVehiclesAsync(bundle -> {

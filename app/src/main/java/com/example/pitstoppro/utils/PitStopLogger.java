@@ -17,26 +17,64 @@ public final class PitStopLogger {
 
     private PitStopLogger() {}
 
+    /**
+     * Logs a {@link Log#DEBUG} message, or no-ops if Android logging is unavailable in tests.
+     *
+     * @param tag log tag (defaults to {@code "PitStopPro"} if null or empty)
+     * @param message message text (must not contain secrets or precise coordinates)
+     */
     public static void debug(String tag, String message) {
         log(Log.DEBUG, tag, message, null);
     }
 
+    /**
+     * Logs an {@link Log#INFO} message, or no-ops if Android logging is unavailable in tests.
+     *
+     * @param tag log tag (defaults to {@code "PitStopPro"} if null or empty)
+     * @param message message text (must not contain secrets or precise coordinates)
+     */
     public static void info(String tag, String message) {
         log(Log.INFO, tag, message, null);
     }
 
+    /**
+     * Logs a {@link Log#WARN} message without a throwable, or no-ops if Android logging is unavailable.
+     *
+     * @param tag log tag (defaults to {@code "PitStopPro"} if null or empty)
+     * @param message message text (must not contain secrets or precise coordinates)
+     */
     public static void warn(String tag, String message) {
         log(Log.WARN, tag, message, null);
     }
 
+    /**
+     * Logs a {@link Log#WARN} message with an optional throwable, or no-ops if Android logging is unavailable.
+     *
+     * @param tag log tag (defaults to {@code "PitStopPro"} if null or empty)
+     * @param message message text (must not contain secrets or precise coordinates)
+     * @param error optional throwable to log alongside the message
+     */
     public static void warn(String tag, String message, @Nullable Throwable error) {
         log(Log.WARN, tag, message, error);
     }
 
+    /**
+     * Logs an {@link Log#ERROR} message without a throwable, or no-ops if Android logging is unavailable.
+     *
+     * @param tag log tag (defaults to {@code "PitStopPro"} if null or empty)
+     * @param message message text (must not contain secrets or precise coordinates)
+     */
     public static void error(String tag, String message) {
         log(Log.ERROR, tag, message, null);
     }
 
+    /**
+     * Logs an {@link Log#ERROR} message with an optional throwable, or no-ops if Android logging is unavailable.
+     *
+     * @param tag log tag (defaults to {@code "PitStopPro"} if null or empty)
+     * @param message message text (must not contain secrets or precise coordinates)
+     * @param error optional throwable to log alongside the message
+     */
     public static void error(String tag, String message, @Nullable Throwable error) {
         log(Log.ERROR, tag, message, error);
     }

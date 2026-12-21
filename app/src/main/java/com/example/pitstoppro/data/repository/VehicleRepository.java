@@ -57,6 +57,13 @@ public class VehicleRepository {
     private final SettingsRepository settings;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
+    /**
+     * Creates a vehicle repository backed by the given Room database and settings repository.
+     *
+     * @param context application or activity context; its application context is retained
+     * @param db Room database providing vehicle, fuel, expense, maintenance, trip, and receipt DAOs
+     * @param settings preferences store tracking the selected vehicle ID
+     */
     public VehicleRepository(Context context, PitStopDatabase db, SettingsRepository settings) {
         this.appContext = context.getApplicationContext();
         this.vehicleDao = db.vehicleDao();
@@ -68,12 +75,21 @@ public class VehicleRepository {
         this.settings = settings;
     }
 
+    /** Aggregated fuel expenditure and litre totals for a vehicle. */
     public static final class FuelTotals {
         public final double totalLitres;
         public final double totalSpendPkr;
         public final double monthlyLitres;
         public final double monthlySpendPkr;
 
+        /**
+         * Creates an immutable fuel totals snapshot.
+         *
+         * @param totalLitres cumulative fuel litres across all records
+         * @param totalSpendPkr cumulative fuel spend in PKR across all records
+         * @param monthlyLitres fuel litres for the reference calendar month
+         * @param monthlySpendPkr fuel spend in PKR for the reference calendar month
+         */
         public FuelTotals(double totalLitres, double totalSpendPkr,
                           double monthlyLitres, double monthlySpendPkr) {
             this.totalLitres = totalLitres;
@@ -168,6 +184,11 @@ public class VehicleRepository {
         v.setGarageStatusSummary(summary);
     }
 
+    /**
+     * Synchronously returns all non-archived garage vehicles hydrated with derived KPIs.
+     *
+     * @return list of hydrated active-garage {@link Vehicle} domain objects
+     */
     public List<Vehicle> getGarageVehiclesSync() {
         List<VehicleEntity> entities = vehicleDao.getActiveGarageVehiclesSync();
         List<Vehicle> result = new ArrayList<>();
@@ -177,6 +198,12 @@ public class VehicleRepository {
         return result;
     }
 
+    /**
+     * Synchronously returns all archived vehicles paired with archive timestamps and dependent
+     * table record counts.
+     *
+     * @return list of {@link ArchivedVehicleSummary} entries
+     */
     public List<ArchivedVehicleSummary> getArchivedVehiclesSync() {
         List<VehicleEntity> archived = vehicleDao.getArchivedVehiclesSync();
         List<ArchivedVehicleSummary> result = new ArrayList<>();
@@ -193,15 +220,28 @@ public class VehicleRepository {
         return result;
     }
 
+    /**
+     * Synchronously returns the count of archived vehicles.
+     *
+     * @return number of archived vehicles
+     */
     public int countArchivedVehiclesSync() {
         return vehicleDao.countArchivedVehiclesSync();
     }
 
+    /** Minimal active-vehicle summary without KPI or history hydration for low-latency tracking paths. */
     public static final class LightweightVehicleSummary {
         public final long activeVehicleId;
         public final String activeVehicleName;
         public final int nonArchivedCount;
 
+        /**
+         * Creates a lightweight active-vehicle summary.
+         *
+         * @param activeVehicleId selected active vehicle ID, or {@code -1L} when none exist
+         * @param activeVehicleName display name combining make and model
+         * @param nonArchivedCount total count of non-archived vehicles in the garage
+         */
         public LightweightVehicleSummary(long activeVehicleId, String activeVehicleName, int nonArchivedCount) {
             this.activeVehicleId = activeVehicleId;
             this.activeVehicleName = activeVehicleName == null ? "" : activeVehicleName;
@@ -211,7 +251,7 @@ public class VehicleRepository {
 
     /**
      * Resolves active vehicle selection and active-garage count with a single lightweight SQL query
-     * (no KPI/fuel/maintenance hydration) for low-latency candidate detection & notifications.
+     * (no KPI/fuel/maintenance hydration) for low-latency candidate detection &amp; notifications.
      */
     public LightweightVehicleSummary getLightweightActiveVehicleSummarySync() {
         List<VehicleEntity> entities = vehicleDao.getActiveGarageVehiclesSync();
@@ -244,11 +284,23 @@ public class VehicleRepository {
         return new LightweightVehicleSummary(selected.vehicleId, displayName, entities.size());
     }
 
+    /**
+     * Synchronously counts non-archived vehicles in the garage.
+     *
+     * @return count of non-archived vehicles
+     */
     public int countNonArchivedVehiclesSync() {
         List<VehicleEntity> entities = vehicleDao.getActiveGarageVehiclesSync();
         return entities == null ? 0 : entities.size();
     }
 
+    /**
+     * Synchronously resolves and hydrates the active vehicle, preferring the saved selection in
+     * {@link SettingsRepository}, then the active DB flag, then the first non-archived vehicle,
+     * and keeps persisted selection flags synchronized.
+     *
+     * @return hydrated active {@link Vehicle}, or {@code null} if the garage is empty
+     */
     public Vehicle getActiveVehicleSync() {
         long preferredId = settings.getSelectedVehicleId();
         VehicleEntity active = null;
@@ -280,6 +332,12 @@ public class VehicleRepository {
         return hydrateVehicleSync(active);
     }
 
+    /**
+     * Synchronously fetches and hydrates a non-archived garage vehicle by ID.
+     *
+     * @param vehicleId target vehicle ID
+     * @return hydrated {@link Vehicle}, or {@code null} if missing or archived
+     */
     public Vehicle getVehicleByIdSync(long vehicleId) {
         return hydrateVehicleSync(vehicleDao.getActiveGarageVehicleByIdSync(vehicleId));
     }
@@ -304,6 +362,12 @@ public class VehicleRepository {
         return VehicleAssociationPolicy.VehicleResolutionResult.valid(hydrateVehicleSync(row));
     }
 
+    /**
+     * Synchronously loads all vehicles (both active and archived) into a map keyed by ID without
+     * KPI hydration.
+     *
+     * @return map of vehicle ID to domain {@link Vehicle}
+     */
     public Map<Long, Vehicle> getAllVehiclesIncludingArchivedMapSync() {
         Map<Long, Vehicle> map = new HashMap<>();
         for (VehicleEntity row : vehicleDao.getAllVehiclesIncludingArchivedSync()) {
@@ -315,6 +379,13 @@ public class VehicleRepository {
         return map;
     }
 
+    /**
+     * Synchronously marks {@code vehicleId} as the active vehicle in Room and
+     * {@link SettingsRepository}, and notifies {@link TripTrackingService} if monitoring or
+     * tracking is active.
+     *
+     * @param vehicleId vehicle ID to select as active
+     */
     public void selectActiveVehicleSync(long vehicleId) {
         vehicleDao.selectActiveVehicle(vehicleId, System.currentTimeMillis());
         settings.setSelectedVehicleId(vehicleId);
@@ -324,6 +395,22 @@ public class VehicleRepository {
         }
     }
 
+    /**
+     * Synchronously promotes any staged photo to permanent storage, inserts a new active vehicle
+     * (clearing prior active flags), updates {@link SettingsRepository}, and returns the hydrated
+     * vehicle.
+     *
+     * @param make vehicle manufacturer name
+     * @param model vehicle model name
+     * @param year model year
+     * @param fuelType fuel type label
+     * @param regNo registration plate number (null normalized to empty string)
+     * @param engine engine capacity label (null normalized to empty string)
+     * @param bodyStyle body style label (defaults to {@code "Sedan"} if blank)
+     * @param odometerKm initial odometer reading in kilometres
+     * @param stagedPhotoPath optional path to a staged vehicle photo in cache storage
+     * @return hydrated newly registered {@link Vehicle}
+     */
     public Vehicle registerVehicleSync(String make, String model, int year, String fuelType,
                                        String regNo, String engine, String bodyStyle,
                                        double odometerKm, String stagedPhotoPath) {
@@ -353,6 +440,23 @@ public class VehicleRepository {
         return hydrateVehicleSync(e);
     }
 
+    /**
+     * Synchronously updates a non-archived vehicle's metadata, photo (deleting the previous photo
+     * file if replaced or cleared), and odometer, recording an odometer adjustment if the reading
+     * changed by more than {@code 0.001} km.
+     *
+     * @param vehicleId target vehicle ID
+     * @param make updated manufacturer name
+     * @param model updated model name
+     * @param year updated model year
+     * @param fuelType updated fuel type label
+     * @param regNo updated registration number
+     * @param engine updated engine capacity label
+     * @param bodyStyle updated body style (defaults to {@code "Sedan"} if blank)
+     * @param newOdo updated odometer reading (must be finite and {@code >= 0})
+     * @param stagedPhotoPath optional replacement photo path; {@code null} removes the photo
+     * @return {@code true} if the vehicle existed and was updated
+     */
     public boolean updateVehicleSync(long vehicleId, String make, String model, int year, String fuelType,
                                      String regNo, String engine, String bodyStyle,
                                      double newOdo, String stagedPhotoPath) {
@@ -393,6 +497,15 @@ public class VehicleRepository {
         return true;
     }
 
+    /**
+     * Synchronously records a manual odometer adjustment and updates a non-archived vehicle's
+     * current odometer reading.
+     *
+     * @param vehicleId target vehicle ID
+     * @param newOdometerKm corrected odometer reading (must be finite and {@code >= 0})
+     * @param reason adjustment reason (defaults to {@code "Manual correction"} if blank)
+     * @return {@code true} if the vehicle existed and the adjustment was persisted
+     */
     public boolean correctOdometerSync(long vehicleId, double newOdometerKm, String reason) {
         if (!Double.isFinite(newOdometerKm) || newOdometerKm < 0) return false;
         VehicleEntity e = vehicleDao.getActiveGarageVehicleByIdSync(vehicleId);
@@ -471,6 +584,12 @@ public class VehicleRepository {
         return false;
     }
 
+    /**
+     * Returns whether a persisted tracking source string represents automatic GPS tracking.
+     *
+     * @param trackingSource persisted tracking source value
+     * @return {@code true} for {@code AUTO_GPS} or {@code "GPS Auto"} (case-insensitive)
+     */
     public static boolean isAutoGpsTripSource(String trackingSource) {
         if (trackingSource == null) return false;
         String normalized = trackingSource.trim();
@@ -478,10 +597,25 @@ public class VehicleRepository {
                 || "GPS Auto".equalsIgnoreCase(normalized);
     }
 
+    /**
+     * Synchronously builds a recent activity feed (trips, fuel, and services) for a vehicle using
+     * full route labels for trip titles.
+     *
+     * @param vehicleId target vehicle ID
+     * @return combined list of {@link ActivityFeedItem} entries
+     */
     public List<ActivityFeedItem> getRecentActivitySync(long vehicleId) {
         return getRecentActivitySync(vehicleId, false);
     }
 
+    /**
+     * Synchronously builds a recent activity feed combining trips (up to 3), fuel records
+     * (added while total size is below 6), and service records (added while total size is below 8).
+     *
+     * @param vehicleId target vehicle ID
+     * @param forHomeDashboard when {@code true}, labels auto-GPS trips as {@code "GPS tracking"}
+     * @return combined list of {@link ActivityFeedItem} entries
+     */
     public List<ActivityFeedItem> getRecentActivitySync(long vehicleId, boolean forHomeDashboard) {
         List<ActivityFeedItem> items = new ArrayList<>();
         for (TripEntity te : tripDao.getTripsForVehicleSync(vehicleId)) {
@@ -523,6 +657,14 @@ public class VehicleRepository {
         return items;
     }
 
+    /**
+     * Synchronously selects the highest-priority maintenance item for the dashboard, preferring
+     * {@link MaintenanceStatus#OVERDUE} over {@link MaintenanceStatus#DUE_SOON} over
+     * {@link MaintenanceStatus#ON_TRACK}.
+     *
+     * @param vehicleId target vehicle ID
+     * @return chosen {@link MaintenanceItem}, or {@code null} if none exist
+     */
     public MaintenanceItem getPrimaryDashboardMaintenanceSync(long vehicleId) {
         List<MaintenanceItemEntity> items = maintenanceDao.getItemsForVehicleSync(vehicleId);
         if (items.isEmpty()) return null;
@@ -546,6 +688,12 @@ public class VehicleRepository {
         return chosen;
     }
 
+    /**
+     * Loads the garage vehicles, active vehicle, primary maintenance item, and recent activity
+     * feed on {@link PitStopDatabase#DB_EXECUTOR}, delivering the bundle on the main thread.
+     *
+     * @param callback main-thread callback receiving the {@link DashboardBundle}, or {@code null}
+     */
     public void getDashboardBundleAsync(ResultCallback<DashboardBundle> callback) {
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
             List<Vehicle> all = getGarageVehiclesSync();
@@ -559,12 +707,21 @@ public class VehicleRepository {
         });
     }
 
+    /** Combined dashboard payload containing active vehicle KPIs, recent activity, and maintenance highlight. */
     public static class DashboardBundle {
         public final List<Vehicle> allVehicles;
         public final Vehicle activeVehicle;
         public final MaintenanceItem nextMaintenance;
         public final List<ActivityFeedItem> recentActivity;
 
+        /**
+         * Creates a dashboard bundle payload.
+         *
+         * @param allVehicles all non-archived garage vehicles
+         * @param activeVehicle currently active vehicle, or {@code null}
+         * @param nextMaintenance highlighted maintenance item, or {@code null}
+         * @param recentActivity recent activity feed items
+         */
         public DashboardBundle(List<Vehicle> allVehicles, Vehicle activeVehicle,
                                MaintenanceItem nextMaintenance, List<ActivityFeedItem> recentActivity) {
             this.allVehicles = allVehicles;
@@ -574,11 +731,19 @@ public class VehicleRepository {
         }
     }
 
+    /** Archived vehicle summary paired with preserved record counts across dependent tables. */
     public static class ArchivedVehicleSummary {
         public final Vehicle vehicle;
         public final Long archivedAtMillis;
         public final VehicleRecordCounts counts;
 
+        /**
+         * Creates an archived vehicle summary.
+         *
+         * @param vehicle hydrated archived vehicle domain object
+         * @param archivedAtMillis archive timestamp in epoch milliseconds, or {@code null}
+         * @param counts preserved record counts across dependent tables
+         */
         public ArchivedVehicleSummary(Vehicle vehicle, Long archivedAtMillis, VehicleRecordCounts counts) {
             this.vehicle = vehicle;
             this.archivedAtMillis = archivedAtMillis;

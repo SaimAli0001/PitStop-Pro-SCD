@@ -5,7 +5,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Pure-Java heuristic parser extracting fuel & workshop receipt fields from raw ML Kit OCR text.
+ * Pure-Java heuristic parser extracting fuel &amp; workshop receipt fields from raw ML Kit OCR text.
  * Never fabricates missing fields and computes a conservative matched-field confidence score.
  */
 public final class ReceiptTextParser {
@@ -39,6 +39,7 @@ public final class ReceiptTextParser {
             "(?i)\\b([0-9]+(?:\\.[0-9]{1,3})?)\\s*(?:lit(?:re|er)s?|ltrs?|L)\\b"
     );
 
+    /** Immutable OCR parsing result containing extracted receipt strings and a normalized confidence score. */
     public static final class ParsedReceipt {
         public final String merchantName;
         public final String totalAmountPkr;
@@ -48,6 +49,17 @@ public final class ReceiptTextParser {
         public final float confidenceScore;
         public final int matchedFieldCount;
 
+        /**
+         * Creates a parsed receipt result.
+         *
+         * @param merchantName      extracted merchant or station name, or empty string
+         * @param totalAmountPkr    extracted total amount string in PKR, or empty string
+         * @param pricePerLitrePkr  extracted unit price string in PKR/L, or empty string
+         * @param litres            extracted volume string in litres, or empty string
+         * @param detectedDateText  extracted date string, or empty string
+         * @param confidenceScore   fraction of the five fields matched ({@code 0.0f} to {@code 1.0f})
+         * @param matchedFieldCount count of non-empty extracted fields (0 to 5)
+         */
         public ParsedReceipt(String merchantName, String totalAmountPkr, String pricePerLitrePkr,
                              String litres, String detectedDateText, float confidenceScore,
                              int matchedFieldCount) {
@@ -63,6 +75,12 @@ public final class ReceiptTextParser {
 
     private ReceiptTextParser() {}
 
+    /**
+     * Parses raw ML Kit OCR text into structured fuel/workshop receipt fields using conservative regex heuristics.
+     *
+     * @param rawText raw recognized receipt text
+     * @return {@link ParsedReceipt} with extracted fields and confidence score (all empty if input is blank)
+     */
     public static ParsedReceipt parse(String rawText) {
         if (rawText == null || rawText.trim().isEmpty()) {
             return new ParsedReceipt("", "", "", "", "", 0.0f, 0);

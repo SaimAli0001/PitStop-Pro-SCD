@@ -29,11 +29,25 @@ public class ExpenseRepository {
     private final ReceiptDao receiptDao;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
+    /**
+     * Creates an expense repository backed by the given Room database.
+     *
+     * @param db Room database providing {@link ExpenseDao} and {@link ReceiptDao}
+     */
     public ExpenseRepository(PitStopDatabase db) {
         this.expenseDao = db.expenseDao();
         this.receiptDao = db.receiptDao();
     }
 
+    /**
+     * Synchronously queries expenses for a vehicle filtered by category and search text.
+     * A {@code null} or blank {@code categoryFilter} defaults to {@code "All"}.
+     *
+     * @param vehicleId target vehicle ID
+     * @param categoryFilter category name to match, or {@code "All"} / blank for all categories
+     * @param query substring search filter; {@code null} is treated as empty
+     * @return matching {@link Expense} domain objects, or an empty list if none exist
+     */
     public List<Expense> searchExpensesSync(long vehicleId, String categoryFilter, String query) {
         String cat = (categoryFilter == null || categoryFilter.trim().isEmpty()) ? "All" : categoryFilter.trim();
         String q = query == null ? "" : query.trim();
@@ -47,6 +61,12 @@ public class ExpenseRepository {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Synchronously aggregates total expense amounts grouped by category for one vehicle.
+     *
+     * @param vehicleId target vehicle ID
+     * @return map of category name to summed PKR amount, or an empty map if no rows exist
+     */
     public Map<String, Double> getCategoryTotalsSync(long vehicleId) {
         List<CategoryTotalRow> rows = expenseDao.getCategoryTotalsSync(vehicleId);
         if (rows == null || rows.isEmpty()) {
@@ -60,10 +80,22 @@ public class ExpenseRepository {
                         Double::sum));
     }
 
+    /**
+     * Synchronously returns raw monthly expense total rows for one vehicle.
+     *
+     * @param vehicleId target vehicle ID
+     * @return list of {@link MonthTotalRow} aggregates from {@link ExpenseDao}
+     */
     public List<MonthTotalRow> getMonthlyTotalsSync(long vehicleId) {
         return expenseDao.getMonthlyTotalsSync(vehicleId);
     }
 
+    /**
+     * Synchronously converts monthly expense total rows into domain {@link MonthlySpendingPoint} items.
+     *
+     * @param vehicleId target vehicle ID
+     * @return list of spending points, or an empty list if no monthly rows exist
+     */
     public List<MonthlySpendingPoint> getMonthlySpendingPointsSync(long vehicleId) {
         List<MonthTotalRow> rows = getMonthlyTotalsSync(vehicleId);
         if (rows == null || rows.isEmpty()) {
@@ -75,6 +107,19 @@ public class ExpenseRepository {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Synchronously inserts a general expense record stamped with the current wall clock and, when
+     * a valid {@code receiptId} is supplied, marks that receipt {@code "CONFIRMED"}.
+     *
+     * @param vehicleId target vehicle ID
+     * @param category expense category label
+     * @param description expense description
+     * @param amountPkr expense amount in PKR
+     * @param dateLabel formatted display date label
+     * @param receiptId linked receipt ID, or {@code null} if unattached
+     * @param receiptUri permanent receipt image path or URI, or {@code null}
+     * @return generated expense row ID
+     */
     public long addGeneralExpenseSync(long vehicleId, String category, String description,
                                       double amountPkr, String dateLabel,
                                       Long receiptId, String receiptUri) {
@@ -95,6 +140,19 @@ public class ExpenseRepository {
         return id;
     }
 
+    /**
+     * Inserts a general expense record on {@link PitStopDatabase#DB_EXECUTOR} and posts the
+     * generated row ID to {@code callback} on the main thread.
+     *
+     * @param vehicleId target vehicle ID
+     * @param category expense category label
+     * @param description expense description
+     * @param amountPkr expense amount in PKR
+     * @param dateLabel formatted display date label
+     * @param receiptId linked receipt ID, or {@code null} if unattached
+     * @param receiptUri permanent receipt image path or URI, or {@code null}
+     * @param callback main-thread callback receiving the new expense ID, or {@code null}
+     */
     public void addGeneralExpenseAsync(long vehicleId, String category, String description,
                                        double amountPkr, String dateLabel,
                                        Long receiptId, String receiptUri,
@@ -108,6 +166,15 @@ public class ExpenseRepository {
         });
     }
 
+    /**
+     * Loads filtered expenses together with category and monthly aggregates on
+     * {@link PitStopDatabase#DB_EXECUTOR}, posting the bundle to {@code callback} on the main thread.
+     *
+     * @param vehicleId target vehicle ID
+     * @param categoryFilter category filter passed to {@link #searchExpensesSync(long, String, String)}
+     * @param query search text passed to {@link #searchExpensesSync(long, String, String)}
+     * @param callback main-thread callback receiving the {@link ExpenseAnalyticsBundle}, or {@code null}
+     */
     public void getAnalyticsBundleAsync(long vehicleId, String categoryFilter, String query,
                                         ResultCallback<ExpenseAnalyticsBundle> callback) {
         PitStopDatabase.DB_EXECUTOR.execute(() -> {
@@ -121,11 +188,19 @@ public class ExpenseRepository {
         });
     }
 
+    /** Aggregated expense ledger rows, category totals, monthly totals, and cost-per-km summary for one vehicle. */
     public static class ExpenseAnalyticsBundle {
         public final List<Expense> expenses;
         public final Map<String, Double> categoryTotals;
         public final List<MonthTotalRow> monthlyTotals;
 
+        /**
+         * Creates an expense analytics payload.
+         *
+         * @param expenses filtered expense rows
+         * @param categoryTotals summed PKR amounts keyed by category
+         * @param monthlyTotals monthly expense aggregate rows
+         */
         public ExpenseAnalyticsBundle(List<Expense> expenses,
                                       Map<String, Double> categoryTotals,
                                       List<MonthTotalRow> monthlyTotals) {

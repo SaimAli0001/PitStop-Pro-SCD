@@ -16,19 +16,44 @@ import java.util.List;
 
 /** RecyclerView adapter rendering persisted Room maintenance reminders with Snooze and Dismiss actions. */
 public class NotificationReminderAdapter extends RecyclerView.Adapter<NotificationReminderAdapter.VH> {
+    /** Listener invoked when the user taps Snooze or Dismiss on a reminder card. */
     public interface Listener {
+        /**
+         * Called when the user chooses to snooze a reminder.
+         *
+         * @param reminder the reminder to snooze
+         */
         void onSnooze(Reminder reminder);
+
+        /**
+         * Called when the user chooses to dismiss a reminder.
+         *
+         * @param reminder the reminder to dismiss
+         */
         void onDismiss(Reminder reminder);
     }
 
     private final List<Reminder> items;
     private final Listener listener;
 
+    /**
+     * Creates an adapter for displaying maintenance reminders.
+     *
+     * @param items    the list of reminders to bind
+     * @param listener callback listener for snooze and dismiss actions
+     */
     public NotificationReminderAdapter(List<Reminder> items, Listener listener) {
         this.items = items;
         this.listener = listener;
     }
 
+    /**
+     * Inflates a new {@link VH} for a reminder item card.
+     *
+     * @param parent   the parent ViewGroup into which the new view will be added
+     * @param viewType the view type of the new view
+     * @return a new {@link VH} wrapping the inflated layout
+     */
     @NonNull
     @Override
     public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -36,6 +61,13 @@ public class NotificationReminderAdapter extends RecyclerView.Adapter<Notificati
         return new VH(v);
     }
 
+    /**
+     * Binds reminder title, message, status color, and action buttons (hidden when dismissed or
+     * resolved).
+     *
+     * @param h        the view holder to update
+     * @param position the index of the reminder in the backing list
+     */
     @Override
     public void onBindViewHolder(@NonNull VH h, int position) {
         Reminder r = items.get(position);
@@ -64,6 +96,11 @@ public class NotificationReminderAdapter extends RecyclerView.Adapter<Notificati
         });
     }
 
+    /**
+     * Returns the total number of reminder items.
+     *
+     * @return the size of the items list
+     */
     @Override
     public int getItemCount() {
         return items.size();

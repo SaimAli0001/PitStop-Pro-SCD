@@ -18,14 +18,17 @@ public enum FuelPriceProductType {
         this.displayLabel = displayLabel;
     }
 
+    /** Returns the JSON product key expected by the ek litre API, or an empty string when unsupported. */
     public String getApiKey() {
         return apiKey;
     }
 
+    /** Returns the user-facing display label for this fuel product mapping. */
     public String getDisplayLabel() {
         return displayLabel;
     }
 
+    /** Returns {@code true} if automatic price lookup is supported ({@link #PETROL} or {@link #DIESEL}). */
     public boolean isSupported() {
         return this == PETROL || this == DIESEL;
     }

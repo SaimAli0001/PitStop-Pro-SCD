@@ -86,16 +86,34 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
 
     private RouteMapGeometry currentGeometry = RouteMapGeometry.fromSamples(null);
 
+    /**
+     * Constructs a route map view programmatically.
+     *
+     * @param context the hosting context
+     */
     public PitStopRouteMapView(@NonNull Context context) {
         super(context);
         init(context, null);
     }
 
+    /**
+     * Constructs a route map view from XML attributes.
+     *
+     * @param context the hosting context
+     * @param attrs   attribute set from XML inflation
+     */
     public PitStopRouteMapView(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         init(context, attrs);
     }
 
+    /**
+     * Constructs a route map view from XML attributes and a default style attribute.
+     *
+     * @param context      the hosting context
+     * @param attrs        attribute set from XML inflation
+     * @param defStyleAttr default style attribute in the current theme
+     */
     public PitStopRouteMapView(@NonNull Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         init(context, attrs);
@@ -199,6 +217,11 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
         addView(tvAttributionBadge, attrLp);
     }
 
+    /**
+     * Updates the MapLibre style URL and reloads the map style if the map is already ready.
+     *
+     * @param url the new style URL (ignored when null or blank)
+     */
     public void setStyleUrl(String url) {
         if (url != null && !url.trim().isEmpty()) {
             this.styleUrl = url.trim();
@@ -208,6 +231,11 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
         }
     }
 
+    /**
+     * Initializes the underlying {@link MapView} once and registers this view as the ready callback.
+     *
+     * @param savedInstanceState previously saved state bundle, if any
+     */
     public void onCreate(@Nullable Bundle savedInstanceState) {
         if (mapView != null && !mapInitialized) {
             try {
@@ -221,6 +249,7 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
         }
     }
 
+    /** Forwards the {@code onStart} lifecycle event to the underlying {@link MapView} when initialized. */
     public void onStart() {
         if (mapView != null && mapInitialized && !mapStarted) {
             mapView.onStart();
@@ -228,6 +257,7 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
         }
     }
 
+    /** Forwards the {@code onResume} lifecycle event to the underlying {@link MapView} when initialized. */
     public void onResume() {
         if (mapView != null && mapInitialized && !mapResumed) {
             mapView.onResume();
@@ -235,6 +265,7 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
         }
     }
 
+    /** Forwards the {@code onPause} lifecycle event to the underlying {@link MapView} when resumed. */
     public void onPause() {
         if (mapView != null && mapResumed) {
             mapView.onPause();
@@ -242,6 +273,7 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
         }
     }
 
+    /** Forwards the {@code onStop} lifecycle event to the underlying {@link MapView} when started. */
     public void onStop() {
         if (mapView != null && mapStarted) {
             mapView.onStop();
@@ -249,12 +281,18 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
         }
     }
 
+    /**
+     * Saves the underlying {@link MapView} instance state when initialized.
+     *
+     * @param outState bundle into which saved state should be written
+     */
     public void onSaveInstanceState(@NonNull Bundle outState) {
         if (mapView != null && mapInitialized) {
             mapView.onSaveInstanceState(outState);
         }
     }
 
+    /** Releases style/map references and destroys the underlying {@link MapView} if initialized. */
     public void onDestroy() {
         activeStyle = null;
         mapLibreMap = null;
@@ -264,12 +302,19 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
         }
     }
 
+    /** Forwards low-memory notifications to the underlying {@link MapView} when initialized. */
     public void onLowMemory() {
         if (mapView != null && mapInitialized) {
             mapView.onLowMemory();
         }
     }
 
+    /**
+     * Configures map UI gestures, optional live-tracking camera gesture detection, and triggers
+     * loading the configured MapLibre style.
+     *
+     * @param map the initialized {@link MapLibreMap} instance
+     */
     @Override
     public void onMapReady(@NonNull MapLibreMap map) {
         this.mapLibreMap = map;
@@ -364,6 +409,12 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
         }
     }
 
+    /**
+     * Replaces the rendered GPS route geometry, updates GeoJSON layers and camera bounds, and
+     * refreshes the overlay state.
+     *
+     * @param points ordered GPS location samples to plot (or {@code null} to clear the route)
+     */
     public void setRoutePoints(@Nullable List<LocationSample> points) {
         RouteMapGeometry prev = currentGeometry;
         currentGeometry = RouteMapGeometry.fromSamples(points);
@@ -374,6 +425,11 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
         renderOverlayState();
     }
 
+    /**
+     * Toggles the weak-GPS warning pill and muted route polyline color.
+     *
+     * @param gpsLossMode {@code true} to indicate degraded GPS signal accuracy
+     */
     public void setGpsLossMode(boolean gpsLossMode) {
         this.gpsLossMode = gpsLossMode;
         if (tvStatusPill != null) {
@@ -390,6 +446,7 @@ public class PitStopRouteMapView extends FrameLayout implements OnMapReadyCallba
         }
     }
 
+    /** Re-enables automatic live-tracking camera following and recenters on the latest route point. */
     public void resetLiveCameraLock() {
         userMovedCamera = false;
         initialLiveBoundsApplied = false;

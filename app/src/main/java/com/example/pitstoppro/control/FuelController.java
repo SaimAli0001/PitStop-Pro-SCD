@@ -29,12 +29,29 @@ import java.util.List;
 public class FuelController {
     private final MockDataProvider fallbackRepo = MockDataProvider.getInstance();
 
+    /**
+     * Ensures {@link RepositoryProvider} is initialized using the application context.
+     *
+     * @param context Android context, ignored if {@code null}
+     */
     public void ensureInitialized(Context context) {
         if (context != null) {
             RepositoryProvider.init(context.getApplicationContext());
         }
     }
 
+    /**
+     * Resolves station prompt fields from navigation arguments and falls back to the persisted
+     * {@link PendingStationEvent} when launched from a station prompt notification.
+     *
+     * @param stationArg        station name argument
+     * @param promptPlaceId     provider place identifier argument
+     * @param passedVehicleId   vehicle ID argument
+     * @param stationDbId       local station database ID argument, if any
+     * @param eventId           station event identifier used to match persisted state
+     * @param fromStationPrompt whether the screen was launched from a station prompt notification
+     * @return resolved {@link StationPromptContext}
+     */
     public StationPromptContext resolveStationPromptContext(String stationArg,
                                                             String promptPlaceId,
                                                             long passedVehicleId,
@@ -70,6 +87,11 @@ public class FuelController {
         return new StationPromptContext(resolvedStation, resolvedPlaceId, resolvedVehicleId, resolvedStationDbId);
     }
 
+    /**
+     * Snoozes future petrol-station prompts for the specified place ID using {@link StationDwellDetector#COOLDOWN_MILLIS}.
+     *
+     * @param placeId provider place identifier to snooze
+     */
     public void snoozeStationPrompt(String placeId) {
         if (!RepositoryProvider.isInitialized() || placeId == null || placeId.trim().isEmpty()) {
             return;
@@ -77,6 +99,11 @@ public class FuelController {
         RepositoryProvider.get().getSettings().snoozeStationPrompt(placeId, StationDwellDetector.COOLDOWN_MILLIS);
     }
 
+    /**
+     * Snoozes the given station place ID (if non-blank) and clears any persisted pending station event after saving fuel.
+     *
+     * @param placeId provider place identifier, or {@code null}/blank if none
+     */
     public void completeStationPromptAfterSave(String placeId) {
         if (!RepositoryProvider.isInitialized()) return;
         SettingsRepository settings = RepositoryProvider.get().getSettings();
@@ -86,6 +113,11 @@ public class FuelController {
         settings.clearPendingStationEvent();
     }
 
+    /**
+     * Returns the attribution URL for the active fuel price provider, defaulting to {@code https://eklitre.pk/data/}.
+     *
+     * @return attribution URL string
+     */
     public String getFuelPriceAttributionUrl() {
         if (RepositoryProvider.isInitialized()) {
             FuelPriceProvider provider = RepositoryProvider.get().getFuelPriceProvider();
@@ -96,14 +128,33 @@ public class FuelController {
         return "https://eklitre.pk/data/";
     }
 
+    /**
+     * Checks whether the given fuel type maps to a supported fuel price product.
+     *
+     * @param rawFuelType vehicle fuel type label
+     * @return {@code true} if live price lookup is supported
+     */
     public boolean isSupportedFuelType(String rawFuelType) {
         return FuelPriceProductType.fromFuelType(rawFuelType).isSupported();
     }
 
+    /**
+     * Returns the display label of the fuel price product corresponding to the given fuel type.
+     *
+     * @param rawFuelType vehicle fuel type label
+     * @return product display label
+     */
     public String getFuelProductDisplayLabel(String rawFuelType) {
         return FuelPriceProductType.fromFuelType(rawFuelType).getDisplayLabel();
     }
 
+    /**
+     * Fetches the latest fuel price quote asynchronously for supported fuel types and maps it to {@link FuelPriceInfo}.
+     *
+     * @param rawFuelType  vehicle fuel type label
+     * @param forceRefresh whether to bypass fresh cached prices
+     * @param callback     receives the mapped {@link FuelPriceInfo}, an unsupported placeholder, or {@code null}
+     */
     public void fetchLatestFuelPriceAsync(String rawFuelType, boolean forceRefresh,
                                           ResultCallback<FuelPriceInfo> callback) {
         FuelPriceProductType productType = FuelPriceProductType.fromFuelType(rawFuelType);
@@ -125,6 +176,12 @@ public class FuelController {
         });
     }
 
+    /**
+     * Converts a remote {@link FuelPriceQuote} into the UI-facing {@link FuelPriceInfo} model.
+     *
+     * @param quote remote price quote, or {@code null}
+     * @return converted {@link FuelPriceInfo}, or {@code null} if {@code quote} is {@code null}
+     */
     public static FuelPriceInfo toFuelPriceInfo(FuelPriceQuote quote) {
         if (quote == null) return null;
         return new FuelPriceInfo(
@@ -139,18 +196,35 @@ public class FuelController {
         );
     }
 
+    /**
+     * Returns the fuel record history for a vehicle synchronously.
+     *
+     * @param vehicleId identifier of the vehicle
+     * @return list of {@link FuelRecord} entries
+     */
     public List<FuelRecord> getFuelHistory(long vehicleId) {
         return RepositoryProvider.isInitialized()
                 ? RepositoryProvider.get().getFuel().getFuelHistorySync(vehicleId)
                 : fallbackRepo.getFuelRecordsForVehicle(vehicleId);
     }
 
+    /**
+     * Returns the fuel economy summary for a vehicle synchronously.
+     *
+     * @param vehicleId identifier of the vehicle
+     * @return computed {@link FuelEconomySummary}
+     */
     public FuelEconomySummary getFuelEconomySummary(long vehicleId) {
         return RepositoryProvider.isInitialized()
                 ? RepositoryProvider.get().getFuel().getFuelEconomySummarySync(vehicleId)
                 : fallbackRepo.getFuelEconomySummary(vehicleId);
     }
 
+    /**
+     * Loads the active vehicle, fuel history, and recalculated economy summary asynchronously.
+     *
+     * @param callback receives the {@link FuelTabBundle}, or may be {@code null}
+     */
     public void getFuelHistoryAndSummaryAsync(ResultCallback<FuelTabBundle> callback) {
         if (!RepositoryProvider.isInitialized()) {
             Vehicle active = fallbackRepo.getActiveVehicle();
@@ -172,6 +246,13 @@ public class FuelController {
         });
     }
 
+    /**
+     * Calculates fuel volume in litres rounded half-up to two decimal places.
+     *
+     * @param amountPkr     total amount paid in PKR
+     * @param pricePerLitre price per litre in PKR
+     * @return calculated litres, or {@code 0.0} if either input is non-finite or non-positive
+     */
     public double calculateLitres(double amountPkr, double pricePerLitre) {
         if (!Double.isFinite(amountPkr) || !Double.isFinite(pricePerLitre)
                 || amountPkr <= 0 || pricePerLitre <= 0) return 0.0;
@@ -180,6 +261,16 @@ public class FuelController {
                 .doubleValue();
     }
 
+    /**
+     * Validates a candidate fuel entry against the vehicle's current fuel-economy summary synchronously.
+     *
+     * @param vehicleId     identifier of the vehicle
+     * @param amountPkr     total amount paid in PKR
+     * @param pricePerLitre price per litre in PKR
+     * @param odometerKm    odometer reading in km
+     * @param isFullTank    whether the fill-up is marked full tank
+     * @return validation error message, or {@code null} if valid
+     */
     public String validateFuelEntry(long vehicleId, double amountPkr, double pricePerLitre,
                                     double odometerKm, boolean isFullTank) {
         FuelEconomySummary summary = getFuelEconomySummary(vehicleId);
@@ -230,6 +321,16 @@ public class FuelController {
         return litres;
     }
 
+    /**
+     * Validates a candidate fuel entry against the supplied economy summary without throwing.
+     *
+     * @param summary       vehicle fuel-economy summary baseline, or {@code null}
+     * @param amountPkr     total amount paid in PKR
+     * @param pricePerLitre price per litre in PKR
+     * @param odometerKm    odometer reading in km
+     * @param isFullTank    whether the fill-up is marked full tank
+     * @return validation error message, or {@code null} if valid
+     */
     public String validateAgainstSummary(FuelEconomySummary summary, double amountPkr,
                                          double pricePerLitre, double odometerKm, boolean isFullTank) {
         try {
@@ -240,6 +341,19 @@ public class FuelController {
         }
     }
 
+    /**
+     * Validates and saves a fuel entry synchronously.
+     *
+     * @param vehicleId     identifier of the vehicle
+     * @param amountPkr     total amount paid in PKR
+     * @param pricePerLitre price per litre in PKR
+     * @param odometerKm    odometer reading in km
+     * @param isFullTank    whether the fill-up is marked full tank
+     * @param fuelGrade     fuel grade label
+     * @param stationName   petrol station name
+     * @param dateLabel     formatted display date string
+     * @return persisted {@link FuelRecord}, or {@code null} if validation failed
+     */
     public FuelRecord saveFuelEntry(long vehicleId, double amountPkr, double pricePerLitre,
                                     double odometerKm, boolean isFullTank,
                                     String fuelGrade, String stationName, String dateLabel) {
@@ -262,6 +376,21 @@ public class FuelController {
         return record;
     }
 
+    /**
+     * Validates and saves a fuel entry asynchronously without a local station database ID.
+     *
+     * @param vehicleId     identifier of the vehicle
+     * @param amountPkr     total amount paid in PKR
+     * @param pricePerLitre price per litre in PKR
+     * @param odometerKm    odometer reading in km
+     * @param isFullTank    whether the fill-up is marked full tank
+     * @param fuelGrade     fuel grade label
+     * @param stationName   petrol station name
+     * @param dateLabel     formatted display date string
+     * @param receiptId     optional linked receipt draft ID
+     * @param receiptPath   optional receipt image path or URI
+     * @param callback      receives the {@link SaveFuelResult}, or may be {@code null}
+     */
     public void validateAndSaveFuelEntryAsync(long vehicleId, double amountPkr, double pricePerLitre,
                                               double odometerKm, boolean isFullTank,
                                               String fuelGrade, String stationName, String dateLabel,
@@ -272,6 +401,23 @@ public class FuelController {
                 fuelGrade, stationName, dateLabel, null, receiptId, receiptPath, callback);
     }
 
+    /**
+     * Validates the target vehicle and fuel inputs, persists the entry asynchronously, and re-evaluates
+     * due maintenance alerts on success.
+     *
+     * @param vehicleId     identifier of the vehicle
+     * @param amountPkr     total amount paid in PKR
+     * @param pricePerLitre price per litre in PKR
+     * @param odometerKm    odometer reading in km
+     * @param isFullTank    whether the fill-up is marked full tank
+     * @param fuelGrade     fuel grade label
+     * @param stationName   petrol station name
+     * @param dateLabel     formatted display date string
+     * @param stationId     optional local station database ID
+     * @param receiptId     optional linked receipt draft ID
+     * @param receiptPath   optional receipt image path or URI
+     * @param callback      receives the {@link SaveFuelResult}, or may be {@code null}
+     */
     public void validateAndSaveFuelEntryAsync(long vehicleId, double amountPkr, double pricePerLitre,
                                               double odometerKm, boolean isFullTank,
                                               String fuelGrade, String stationName, String dateLabel,
@@ -315,6 +461,12 @@ public class FuelController {
         });
     }
 
+    /**
+     * Deletes a fuel record synchronously by expense ID.
+     *
+     * @param expenseId identifier of the fuel expense record
+     * @return {@code true} if the record was deleted
+     */
     public boolean removeFuelRecord(long expenseId) {
         if (RepositoryProvider.isInitialized()) {
             return RepositoryProvider.get().getFuel().deleteFuelRecordSync(expenseId);
@@ -322,6 +474,12 @@ public class FuelController {
         return fallbackRepo.removeFuelRecord(expenseId);
     }
 
+    /**
+     * Deletes a fuel record asynchronously and re-evaluates due maintenance alerts if deletion succeeds.
+     *
+     * @param expenseId identifier of the fuel expense record
+     * @param callback  receives {@code true} if deleted, or may be {@code null}
+     */
     public void removeFuelRecordAsync(long expenseId, ResultCallback<Boolean> callback) {
         if (!RepositoryProvider.isInitialized()) {
             boolean ok = fallbackRepo.removeFuelRecord(expenseId);
@@ -337,15 +495,28 @@ public class FuelController {
         });
     }
 
+    /**
+     * Updates a fuel record in the in-memory {@link MockDataProvider} fallback store.
+     *
+     * @param record updated fuel record
+     */
     public void updateFuelRecord(FuelRecord record) {
         fallbackRepo.updateFuelRecord(record);
     }
 
+    /** Combined fuel tab payload holding active vehicle context, fuel history, and economy summary. */
     public static class FuelTabBundle {
         public final Vehicle activeVehicle;
         public final List<FuelRecord> records;
         public final FuelEconomySummary summary;
 
+        /**
+         * Creates a fuel tab bundle.
+         *
+         * @param activeVehicle active vehicle, or {@code null}
+         * @param records       fuel history records for the active vehicle
+         * @param summary       recalculated fuel economy summary
+         */
         public FuelTabBundle(Vehicle activeVehicle, List<FuelRecord> records, FuelEconomySummary summary) {
             this.activeVehicle = activeVehicle;
             this.records = records;
@@ -353,22 +524,38 @@ public class FuelController {
         }
     }
 
+    /** Validation and persistence outcome returned when saving a fuel entry. */
     public static class SaveFuelResult {
         public final FuelRecord record;
         public final String errorMessage;
 
+        /**
+         * Creates a fuel save outcome.
+         *
+         * @param record       persisted fuel record on success, or {@code null} on failure
+         * @param errorMessage validation or persistence error message, or {@code null} on success
+         */
         public SaveFuelResult(FuelRecord record, String errorMessage) {
             this.record = record;
             this.errorMessage = errorMessage;
         }
     }
 
+    /** Prefilled station context forwarded from a confirmed petrol-station prompt notification. */
     public static final class StationPromptContext {
         public final String stationName;
         public final String placeId;
         public final long vehicleId;
         public final Long stationDbId;
 
+        /**
+         * Creates a resolved station prompt context.
+         *
+         * @param stationName station display name
+         * @param placeId     provider place identifier
+         * @param vehicleId   associated vehicle identifier
+         * @param stationDbId local station database identifier, if known
+         */
         public StationPromptContext(String stationName, String placeId, long vehicleId, Long stationDbId) {
             this.stationName = stationName;
             this.placeId = placeId;

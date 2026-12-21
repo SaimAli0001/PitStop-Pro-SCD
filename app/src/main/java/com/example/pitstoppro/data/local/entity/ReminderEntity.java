@@ -6,6 +6,10 @@ import androidx.room.ForeignKey;
 import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
+/**
+ * Room entity mapping table {@code reminders}, tracking pending, sent, snoozed, and resolved
+ * maintenance alert notifications. Cascades on delete of {@link VehicleEntity} or {@link MaintenanceItemEntity}.
+ */
 @Entity(
         tableName = "reminders",
         foreignKeys = {

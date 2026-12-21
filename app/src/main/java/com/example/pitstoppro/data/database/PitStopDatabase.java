@@ -65,15 +65,30 @@ public abstract class PitStopDatabase extends RoomDatabase {
     /** Single-threaded write/read executor preserving SQLite transaction ordering off the UI thread. */
     public static final ExecutorService DB_EXECUTOR = Executors.newSingleThreadExecutor();
 
+    /** Returns the DAO for vehicle profiles, active selection, and odometer adjustments. */
     public abstract VehicleDao vehicleDao();
+    /** Returns the DAO for paired fuel and expense transactions. */
     public abstract FuelDao fuelDao();
+    /** Returns the DAO for financial ledger entries and category/monthly aggregations. */
     public abstract ExpenseDao expenseDao();
+    /** Returns the DAO for maintenance items, service history, and reminders. */
     public abstract MaintenanceDao maintenanceDao();
+    /** Returns the DAO for trips and GPS location samples. */
     public abstract TripDao tripDao();
+    /** Returns the DAO for cached petrol stations. */
     public abstract PetrolStationDao petrolStationDao();
+    /** Returns the DAO for OCR receipt scan records. */
     public abstract ReceiptDao receiptDao();
+    /** Returns the DAO for persisted AI diagnostic sessions. */
     public abstract DiagnosticSessionDao diagnosticSessionDao();
 
+    /**
+     * Returns the process-wide singleton {@link PitStopDatabase} instance using double-checked
+     * locking and enables SQLite foreign-key constraints whenever the database opens.
+     *
+     * @param context Android context (converted to application context internally)
+     * @return singleton Room database handle
+     */
     public static PitStopDatabase getInstance(@NonNull Context context) {
         if (instance == null) {
             synchronized (PitStopDatabase.class) {
