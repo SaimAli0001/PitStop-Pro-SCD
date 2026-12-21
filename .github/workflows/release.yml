@@ -1,0 +1,161 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Verify, Package APKs, and Publish GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout tagged commit
+        uses: actions/checkout@v7
+
+      - name: Set up Temurin JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK 37
+        uses: android-actions/setup-android@v4.0.4
+        with:
+          accept-android-sdk-licenses: true
+          packages: |
+            platform-tools
+            platforms;android-37.0
+            build-tools;36.0.0
+
+      - name: Set up Gradle caching
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x ./gradlew
+
+      - name: Run full verification, static analysis, and debug/release builds
+        env:
+          AI_BACKEND_BASE_URL: https://ci.example.invalid/
+          AI_BACKEND_ACCESS_TOKEN: ci-test-placeholder-token
+          AI_BACKEND_RELEASE_URL: https://api.pitstoppro.invalid/
+          AI_BACKEND_RELEASE_ACCESS_TOKEN: ""
+        run: ./gradlew testDebugUnitTest jacocoTestReport jacocoCoreCoverageVerification staticAnalysis assembleDebug assembleRelease --no-daemon --console=plain
+
+      - name: Verify zero Checkstyle errors and publish summary
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+          tag = os.environ.get("GITHUB_REF_NAME", "unknown")
+          lines = [f"## PitStop Pro SCD — Release Build Summary (`{tag}`)", ""]
+
+          suites = sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"))
+          tests = failures = errors = skipped = 0
+          for path in suites:
+              root = ET.parse(path).getroot()
+              tests += int(root.attrib.get("tests", 0))
+              failures += int(root.attrib.get("failures", 0))
+              errors += int(root.attrib.get("errors", 0))
+              skipped += int(root.attrib.get("skipped", 0))
+          lines.append(f"- Unit tests: **{len(suites)} suites / {tests} tests** (fail: {failures}, err: {errors}, skip: {skipped})")
+
+          core_xml = "app/build/reports/jacoco/core/jacocoCoreLogicTestReport.xml"
+          if os.path.exists(core_xml):
+              root = ET.parse(core_xml).getroot()
+              for counter in root.findall("counter"):
+                  if counter.attrib.get("type") in ("LINE", "BRANCH"):
+                      cov = int(counter.attrib.get("covered", 0))
+                      mis = int(counter.attrib.get("missed", 0))
+                      tot = cov + mis
+                      pct = (100.0 * cov / tot) if tot > 0 else 0.0
+                      lines.append(f"- Core {counter.attrib['type']}: **{cov}/{tot} ({pct:.2f}%)**")
+
+          cs_errors = cs_warnings = 0
+          cs_path = "app/build/reports/checkstyle/main.xml"
+          if os.path.exists(cs_path):
+              for err in ET.parse(cs_path).getroot().findall("./file/error"):
+                  sev = err.attrib.get("severity", "")
+                  if sev == "error":
+                      cs_errors += 1
+                  elif sev == "warning":
+                      cs_warnings += 1
+          lines.append(f"- Checkstyle: **{cs_errors} errors**, {cs_warnings} warnings")
+
+          output = "\n".join(lines) + "\n"
+          print(output)
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as out:
+                  out.write(output)
+
+          if cs_errors > 0:
+              print(f"::error::Checkstyle reported {cs_errors} error-severity violation(s).", file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Stage labelled APK assets and generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p release-assets
+          cp app/build/outputs/apk/debug/app-debug.apk "release-assets/pitstop-pro-${TAG}-debug.apk"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "release-assets/pitstop-pro-${TAG}-release-unsigned.apk"
+          (cd release-assets && sha256sum "pitstop-pro-${TAG}-debug.apk" "pitstop-pro-${TAG}-release-unsigned.apk" > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Upload release assets artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: pitstop-pro-release-assets-${{ github.ref_name }}
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload verification and static-analysis reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pitstop-pro-release-reports-${{ github.ref_name }}
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/jacoco/
+            app/build/reports/checkstyle/
+            app/build/reports/pmd/
+            app/build/reports/spotbugs/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          body: |
+            ## PitStop Pro SCD ${{ github.ref_name }}
+
+            Automated release built after passing unit tests, JaCoCo core-logic coverage gate (>= 70%), Checkstyle zero-error check, PMD, and SpotBugs execution.
+
+            ### Attached Assets
+            - `pitstop-pro-${{ github.ref_name }}-debug.apk` — **Installable debug-signed APK** for academic testing and evaluation (uses non-sensitive CI placeholder backend config; no production credentials embedded).
+            - `pitstop-pro-${{ github.ref_name }}-release-unsigned.apk` — **Unsigned release APK** verifying release compilation and R8 packaging. Must be signed externally before installation on Android devices.
+            - `SHA256SUMS.txt` — SHA-256 checksums for verifying asset integrity.
+
+            > Note: No release signing keystore is committed to this repository. See `docs/phase-d/release-process.md` for optional secret-driven signing instructions.
+          files: |
+            release-assets/pitstop-pro-${{ github.ref_name }}-debug.apk
+            release-assets/pitstop-pro-${{ github.ref_name }}-release-unsigned.apk
+            release-assets/SHA256SUMS.txt

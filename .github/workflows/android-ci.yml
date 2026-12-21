@@ -1,0 +1,194 @@
+name: Android CI
+
+on:
+  push:
+    branches:
+      - integration/progressive-import
+      - main
+      - 'feature/**'
+      - 'release/**'
+  pull_request:
+    branches:
+      - integration/progressive-import
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-and-build:
+    name: Verify, Analyze, and Build Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Temurin JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK 37
+        uses: android-actions/setup-android@v4.0.4
+        with:
+          accept-android-sdk-licenses: true
+          packages: |
+            platform-tools
+            platforms;android-37.0
+            build-tools;36.0.0
+
+      - name: Set up Gradle caching
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests, coverage gate, static analysis, and debug build
+        env:
+          AI_BACKEND_BASE_URL: https://ci.example.invalid/
+          AI_BACKEND_ACCESS_TOKEN: ci-test-placeholder-token
+        run: ./gradlew testDebugUnitTest jacocoTestReport jacocoCoreCoverageVerification staticAnalysis assembleDebug --no-daemon --console=plain
+
+      - name: Publish job summary and verify zero Checkstyle errors
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob
+          import hashlib
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+          lines = ["## PitStop Pro SCD — Android CI Summary", ""]
+
+          # 1. Unit tests
+          suites = sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"))
+          tests = failures = errors = skipped = 0
+          for path in suites:
+              root = ET.parse(path).getroot()
+              tests += int(root.attrib.get("tests", 0))
+              failures += int(root.attrib.get("failures", 0))
+              errors += int(root.attrib.get("errors", 0))
+              skipped += int(root.attrib.get("skipped", 0))
+          lines.append("### Unit Tests (`testDebugUnitTest`)")
+          lines.append(f"- Suites: **{len(suites)}** | Tests: **{tests}** | Failures: **{failures}** | Errors: **{errors}** | Skipped: **{skipped}**")
+          lines.append("")
+
+          # 2. JaCoCo coverage
+          def read_jacoco(label, xml_path):
+              if not os.path.exists(xml_path):
+                  return f"| {label} | N/A | N/A |"
+              root = ET.parse(xml_path).getroot()
+              stats = {}
+              for counter in root.findall("counter"):
+                  ctype = counter.attrib.get("type")
+                  cov = int(counter.attrib.get("covered", 0))
+                  mis = int(counter.attrib.get("missed", 0))
+                  tot = cov + mis
+                  pct = (100.0 * cov / tot) if tot > 0 else 0.0
+                  stats[ctype] = f"{cov}/{tot} ({pct:.2f}%)"
+              return f"| {label} | {stats.get('LINE', 'N/A')} | {stats.get('BRANCH', 'N/A')} |"
+
+          lines.append("### JaCoCo Coverage (`jacocoTestReport` & ≥ 70% Core Gate)")
+          lines.append("| Scope | Line Coverage | Branch Coverage |")
+          lines.append("|---|---|---|")
+          lines.append(read_jacoco("Core Business Logic", "app/build/reports/jacoco/core/jacocoCoreLogicTestReport.xml"))
+          lines.append(read_jacoco("Full Application", "app/build/reports/jacoco/full/jacocoFullTestReport.xml"))
+          lines.append(read_jacoco("Service Layer", "app/build/reports/jacoco/service/jacocoServiceTestReport.xml"))
+          lines.append("")
+
+          # 3. Static analysis
+          cs_errors = cs_warnings = 0
+          cs_path = "app/build/reports/checkstyle/main.xml"
+          if os.path.exists(cs_path):
+              cs_root = ET.parse(cs_path).getroot()
+              for err in cs_root.findall("./file/error"):
+                  sev = err.attrib.get("severity", "")
+                  if sev == "error":
+                      cs_errors += 1
+                  elif sev == "warning":
+                      cs_warnings += 1
+
+          pmd_total = pmd_p1 = pmd_p3 = 0
+          pmd_path = "app/build/reports/pmd/main.xml"
+          if os.path.exists(pmd_path):
+              pmd_root = ET.parse(pmd_path).getroot()
+              for viol in pmd_root.findall(".//{*}violation"):
+                  pmd_total += 1
+                  prio = viol.attrib.get("priority", "")
+                  if prio == "1":
+                      pmd_p1 += 1
+                  elif prio == "3":
+                      pmd_p3 += 1
+
+          sb_total = 0
+          sb_path = "app/build/reports/spotbugs/debug.xml"
+          if os.path.exists(sb_path):
+              sb_root = ET.parse(sb_path).getroot()
+              sb_total = len(sb_root.findall("BugInstance"))
+
+          lines.append("### Static Analysis (`staticAnalysis`)")
+          lines.append("| Tool | Findings |")
+          lines.append("|---|---|")
+          lines.append(f"| Checkstyle | **{cs_errors} errors**, {cs_warnings} warnings |")
+          lines.append(f"| PMD | **{pmd_total} total** ({pmd_p1} P1, {pmd_p3} P3) |")
+          lines.append(f"| SpotBugs | **{sb_total} findings** |")
+          lines.append("")
+
+          # 4. Debug APK checksum
+          apk_path = "app/build/outputs/apk/debug/app-debug.apk"
+          lines.append("### Debug APK Artifact")
+          if os.path.exists(apk_path):
+              h = hashlib.sha256()
+              with open(apk_path, "rb") as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(chunk)
+              size_mb = os.path.getsize(apk_path) / (1024 * 1024)
+              lines.append(f"- File: `{apk_path}` ({size_mb:.2f} MB)")
+              lines.append(f"- SHA-256: `{h.hexdigest().upper()}`")
+          else:
+              lines.append("- Not generated (build did not complete).")
+
+          output = "\n".join(lines) + "\n"
+          print(output)
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as out:
+                  out.write(output)
+
+          if cs_errors > 0:
+              print(f"::error::Checkstyle reported {cs_errors} error-severity violation(s).", file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Upload debug APK artifact
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pitstop-pro-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload test, coverage, and static-analysis reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pitstop-pro-quality-reports
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/jacoco/
+            app/build/reports/checkstyle/
+            app/build/reports/pmd/
+            app/build/reports/spotbugs/
