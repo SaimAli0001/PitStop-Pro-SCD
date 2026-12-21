@@ -647,11 +647,12 @@
                         android:text="@string/label_about_app" />
 
                     <TextView
+                        android:id="@+id/tvSettingsAboutSub"
                         style="@style/TextCaption"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="@string/value_about_sub"
+                        android:text="@string/value_about_sub_fallback"
                         android:textColor="@color/text_secondary" />
                 </LinearLayout>
 

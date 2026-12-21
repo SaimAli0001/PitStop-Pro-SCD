@@ -189,7 +189,9 @@
     <string name="label_distance_fuel">Distance &amp; Fuel</string>
     <string name="value_distance_fuel">km • Litres • km/L</string>
     <string name="label_about_app">About PitStop Pro</string>
-    <string name="value_about_sub">v1.0.0 • Local SQLite Storage</string>
+    <string name="title_about_app_format">PitStop Pro v%1$s</string>
+    <string name="value_about_sub_format">v%1$s • Local SQLite Storage</string>
+    <string name="value_about_sub_fallback">Local SQLite Storage</string>
     <string name="action_clear_app_data">Clear Application Data</string>
 
     <!-- Notification Shade Preview -->

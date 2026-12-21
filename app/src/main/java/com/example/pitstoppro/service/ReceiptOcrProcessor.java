@@ -1,17 +1,21 @@
 package com.example.pitstoppro.service;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.net.Uri;
 
 import com.example.pitstoppro.control.ReceiptTextParser;
 import com.example.pitstoppro.utils.MainThreadHelper;
 import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * On-device ML Kit Latin Text Recognition processor for scanned fuel and workshop receipts.
@@ -61,7 +65,7 @@ public final class ReceiptOcrProcessor {
             TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
             recognizer.process(image)
                     .addOnSuccessListener(visionText -> {
-                        String raw = visionText != null ? visionText.getText() : "";
+                        String raw = extractAlignedText(visionText);
                         ReceiptTextParser.ParsedReceipt parsed = ReceiptTextParser.parse(raw);
                         if (callback != null) {
                             MainThreadHelper.post(() -> callback.onSuccess(parsed, raw));
@@ -78,5 +82,24 @@ public final class ReceiptOcrProcessor {
                 MainThreadHelper.post(() -> callback.onError("Unable to read image for OCR."));
             }
         }
+    }
+
+    private static String extractAlignedText(Text visionText) {
+        if (visionText == null) {
+            return "";
+        }
+        List<ReceiptTextParser.PositionedLine> positionedLines = new ArrayList<>();
+        for (Text.TextBlock block : visionText.getTextBlocks()) {
+            for (Text.Line line : block.getLines()) {
+                Rect box = line.getBoundingBox();
+                String lineText = line.getText();
+                if (box != null && lineText != null && !lineText.trim().isEmpty()) {
+                    positionedLines.add(new ReceiptTextParser.PositionedLine(
+                            lineText, box.left, box.top, box.right, box.bottom));
+                }
+            }
+        }
+        String reconstructed = ReceiptTextParser.reconstructVisualLines(positionedLines);
+        return reconstructed.isEmpty() ? visionText.getText() : reconstructed;
     }
 }
