@@ -13,6 +13,7 @@ import com.example.pitstoppro.data.remote.AiDiagnoseResponseDto;
 
 import org.junit.Test;
 
+import java.net.URI;
 import java.util.concurrent.atomic.AtomicReference;
 
 import okhttp3.MediaType;
@@ -22,14 +23,17 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
-/** Verifies debug Funnel HTTPS configuration and Bearer authorization interceptor on AiApiClient. */
+/** Verifies debug HTTPS backend configuration and Bearer authorization interceptor on AiApiClient. */
 public class AiApiClientAuthTest {
 
     @Test
-    public void debugBuildConfigUsesVerifiedTailscaleFunnelHttpsUrl() {
-        assertEquals("https://victus.tail5a35b8.ts.net/", BuildConfig.AI_BACKEND_BASE_URL);
+    public void debugBuildConfigUsesHttpsUrlAndNonBlankToken() {
+        assertNotNull(BuildConfig.AI_BACKEND_BASE_URL);
         assertTrue(BuildConfig.AI_BACKEND_BASE_URL.startsWith("https://"));
         assertTrue(BuildConfig.AI_BACKEND_BASE_URL.endsWith("/"));
+        URI uri = URI.create(BuildConfig.AI_BACKEND_BASE_URL);
+        assertNotNull(uri.getHost());
+        assertFalse(uri.getHost().trim().isEmpty());
         assertFalse(BuildConfig.AI_BACKEND_BASE_URL.contains("192.168.1.6"));
         assertNotNull(BuildConfig.AI_BACKEND_ACCESS_TOKEN);
         assertFalse(BuildConfig.AI_BACKEND_ACCESS_TOKEN.trim().isEmpty());
@@ -60,7 +64,7 @@ public class AiApiClientAuthTest {
                 })
                 .build();
 
-        AiApiService service = AiApiClient.createService("https://victus.tail5a35b8.ts.net/", client);
+        AiApiService service = AiApiClient.createService("https://ci.example.invalid/", client);
 
         retrofit2.Response<AiDiagnoseResponseDto.HealthResponseDto> health = service.getHealth().execute();
         assertTrue(health.isSuccessful());
@@ -107,7 +111,7 @@ public class AiApiClientAuthTest {
                 })
                 .build();
 
-        AiApiService service = AiApiClient.createService("https://victus.tail5a35b8.ts.net/", client);
+        AiApiService service = AiApiClient.createService("https://ci.example.invalid/", client);
         retrofit2.Response<AiDiagnoseResponseDto.HealthResponseDto> health = service.getHealth().execute();
         assertTrue(health.isSuccessful());
         assertNull(capturedAuth.get());
