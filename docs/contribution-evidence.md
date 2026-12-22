@@ -99,7 +99,7 @@ Three distinct collaboration roles are deliberately separated:
 ### 3.3 Muhammad Asif Jan (`242256`)
 
 - **Identity confirmation:** Muhammad Asif Jan (`242256`) confirms that the historic GitHub author identity `Asif <asif.codespace@gmail.com>` and merge identity `Asif Khattak <asif.codespace@gmail.com>` are his. Git history retains those exact recorded display names; this report associates them with the official member based on his confirmation.
-  - *Identity note:* commit `356a174` recorded `Asif <asif.codespace@gmail.com>`, while GitHub web merges `8adc38d` and `6764892` recorded `Asif Khattak <asif.codespace@gmail.com>` (same email address). These are historic Git metadata, not proof of Wasif's account ownership.
+  - *Identity note:* commit `356a174` recorded `Asif <asif.codespace@gmail.com>`, while GitHub web merges `8adc38d` and `6764892` recorded `Asif Khattak <asif.codespace@gmail.com>` (same email address). The historic author and merge display names are preserved exactly as recorded by Git; Muhammad Asif Jan has confirmed that this account is his.
 - **Verified commits & merged PRs:**
   - **Module 5 — Final Hub, Shared Infrastructure, Backup & AI Assistant:** authored `356a174` (`feat(final-hub): import shared hub and assistant [WIP]`), merged by Asif in PR `#6` (`8adc38d`).
   - **Cross-member merge participation:** merged Saim's reset/restore lifecycle PR `#9` (`6764892`, integrating commit `ce7e251`) — merge participation only, not code authorship of `ce7e251`.
