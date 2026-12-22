@@ -1,0 +1,42 @@
+﻿# Android / Gradle
+*.iml
+.gradle/
+**/build/
+local.properties
+.idea/
+.externalNativeBuild/
+.cxx/
+captures/
+
+# Python backend
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.py[cod]
+.coverage
+htmlcov/
+
+# Environment variables and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+secrets.properties
+*.jks
+*.keystore
+*.pem
+*.p12
+*.key
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Machine-specific project configurations (review before including)
+app/src/debug/res/xml/network_security_config.xml
+gradle/gradle-daemon-jvm.properties
