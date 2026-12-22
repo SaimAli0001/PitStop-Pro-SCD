@@ -3,9 +3,9 @@
 **Course:** SE321 — Software Construction & Development (Fall 2026)
 **Program:** BS Software Engineering, 5th Semester — Air University Islamabad
 **Submitted to:** Ma’am Hina Khan
-**Repository:** [SaimAli0001/PitStop-Pro-SCD](https://github.com/SaimAli0001/PitStop-Pro-SCD) (`integration/progressive-import` baseline `1a3db08`, Phase E delivery branch `feature/scd-phase-e-delivery`)
-**Team Members:** Muhammad Saim Ali (`242288`) · Yumna Sajal (`242250`) · Muhammad Asif Jan (`242256`)
-**Report Date:** 21 December 2026
+**Repository:** [SaimAli0001/PitStop-Pro-SCD](https://github.com/SaimAli0001/PitStop-Pro-SCD) (`main`, merge commit `bd21572146da1bb9041297559886b54e85242c89`; release tag `v1.0.0`)
+**Official SE321 Team:** Muhammad Saim Ali (`242288`) · Yumna Sajal (`242250`) · Wasif John (roll number pending official confirmation)
+**Report Date:** 22 December 2026
 
 ---
 
@@ -137,9 +137,9 @@ Automated verification combines **JUnit `4.13.2`** pure-JVM tests with **Robolec
 | Phase B Baseline (`09ac9a8` + `1b63c2f`, historical) | `29 / 160` | `68.13%` (`4,287/6,292`) | `48.04%` (`1,937/4,032`) | `50.52%` | `36.76%` | `26.91%` |
 | End of Phase B (`4837306`, historical) | `35 / 208` | `82.02%` (`5,167/6,300`) | `58.40%` (`2,364/4,048`) | `57.09%` | `42.45%` | `26.91%` |
 | Phase C & D Baseline (`a89698b` / `1a3db08`, historical) | `37 / 225` | `82.32%` (`5,214/6,334`) | `58.68%` (`2,372/4,042`) | `57.19%` | `42.59%` | `26.41%` |
-| **Latest Verified (`feature/scd-phase-e-delivery`)** | **`37 / 225`** | **`82.32%`** (`5,214/6,334`) | **`58.68%`** (`2,372/4,042`) | **`57.19%`** (`7,885/13,788`) | **`42.59%`** (`3,237/7,600`) | **`26.41%`** (`636/2,408`) |
+| **Final v1.0.0 Release Run (`main`, tag `v1.0.0`)** | **`38 / 232`** | **`82.68%`** (`5,294/6,403`) | **`59.16%`** (`2,421/4,092`) | **`57.42%`** (`7,970/13,879`) | **`42.90%`** (`3,289/7,666`) | **`26.27%`** (`636/2,421`) |
 
-Core-logic coverage includes all eight business/data packages (`control`, `entity`, `exception`, `data/backup`, `data/mapper`, `data/repository`, `data/remote`, `utils`), excluding only generated Android/Room/test classes (`R`, `BuildConfig`, `Manifest`, `*_Impl`, `*Test*`). At **82.32% line coverage**, core logic exceeds the SE321 **70%** target by **+12.32 percentage points**. Visual PDF snapshots are archived under `docs/phase-b/coverage/`.
+Core-logic coverage includes all eight business/data packages (`control`, `entity`, `exception`, `data/backup`, `data/mapper`, `data/repository`, `data/remote`, `utils`), excluding only generated Android/Room/test classes (`R`, `BuildConfig`, `Manifest`, `*_Impl`, `*Test*`). At **82.68% line coverage** in the final tagged release workflow, core logic exceeds the SE321 **70%** target by **+12.68 percentage points**. The earlier Phase B and Phase C values above remain historical checkpoints. Visual PDF snapshots are archived under `docs/phase-b/coverage/`.
 
 ### 4.2 TDD Evidence and Defect Log
 
@@ -222,30 +222,30 @@ flowchart TD
 
 | Gate / Artifact | Enforcement / Retention | Verified Status |
 |---|---|---|
-| `testDebugUnitTest` | Hard fail on any failure/error | **Passed** remotely (Run #3 & Run #7); local count: `37 / 225` passing |
-| `jacocoCoreCoverageVerification` | Hard fail if core `LINE` ratio `< 0.70` | **Passed** remotely (Run #3 & Run #7); local ratio: `82.32%` core line |
-| `staticAnalysis` + Checkstyle errors | Tasks must run; hard fail if Checkstyle errors `> 0` | **Passed** remotely (Run #3 & Run #7); local: `0` errors, `91` warnings |
-| `verifyJavadocCompleteness` & `generateDebugJavadoc` | Hard fail on missing public type/ctor/method or doclint error | **Passed** remotely (**Phase E Run #7**); local: `0` violations, `294` HTML pages |
-| `pitstop-pro-debug-apk` | Uploaded on success (`30` days) | **Confirmed uploaded** in Phase E Run #7 (also configured in Run #3) |
-| `pitstop-pro-quality-reports` | Uploaded `if: always()` (`14` days) | **Confirmed uploaded** in Phase E Run #7 (also configured in Run #3) |
-| `pitstop-pro-javadoc` | Uploaded on success (`14` days) | **Confirmed uploaded** in Phase E Run #7 |
+| `testDebugUnitTest` | Hard fail on any failure/error | **Passed** in main CI Run #17 and Release Run #1; final run: `38 / 232` passing |
+| `jacocoCoreCoverageVerification` | Hard fail if core `LINE` ratio `< 0.70` | **Passed** in main CI Run #17 and Release Run #1; final tagged run: `82.68%` core line |
+| `staticAnalysis` + Checkstyle errors | Tasks must run; hard fail if Checkstyle errors `> 0` | **Passed** in main CI Run #17 and Release Run #1; final release run: `0` errors, `91` warnings, PMD `171`, SpotBugs `97` |
+| `verifyJavadocCompleteness` & `generateDebugJavadoc` | Hard fail on missing public type/ctor/method or doclint error | **Passed** in main CI Run #17; `0` violations, `305` HTML pages uploaded |
+| `pitstop-pro-debug-apk` | Uploaded on success (`30` days) | **Confirmed uploaded** in main CI Run #17 and attached to v1.0.0 Release |
+| `pitstop-pro-quality-reports` | Uploaded `if: always()` (`14` days) | **Confirmed uploaded** in main CI Run #17 and final release report archive |
+| `pitstop-pro-javadoc` | Uploaded on success (`14` days) | **Confirmed uploaded** in main CI Run #17 (305 HTML files) |
 
-**Verified live GitHub Actions runs (distinct Phase D and Phase E milestones):**
-- **Phase D — Android CI Run #3:** [actions/runs/50754864415](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/50754864415) passed on PR #13 prior to merge into `integration/progressive-import` (`1a3db08`).
-- **Phase E — Android CI Run #7:** [actions/runs/50766413211](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/50766413211) passed on PR #14 (`feature/scd-phase-e-delivery`, commit `ecc1d26b88bbe61a35f5c8d47c69580c0b187b5f`). All steps passed, including unit tests, coverage gate, static analysis, `verifyJavadocCompleteness`, `generateDebugJavadoc`, `assembleDebug`, and artifact uploads. Confirmed remote artifacts: `pitstop-pro-debug-apk`, `pitstop-pro-javadoc`, and `pitstop-pro-quality-reports`.
+**Verified live GitHub Actions runs:** The earlier Phase D Run #3 and Phase E Run #7 remain historical milestones. The final authoritative checks are:
+- **Main CI Run #17:** [successful run](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51089428056) on merge commit `bd21572146da1bb9041297559886b54e85242c89`; completed unit tests, coverage, static analysis, Javadoc completeness/generation and debug APK upload.
+- **Release Run #1:** [successful run](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061) on tag `v1.0.0`; repeated verification, built both APKs, generated checksums, uploaded report artifacts and published the GitHub Release.
 
-*(Note: exact numeric counts listed in Table 8 and Sections 4–5 remain **local verification measurements**. Raw GitHub Actions web logs and downloadable artifact zip contents cannot be fetched unauthenticated from this local shell because the repository is private.)*
+The final run metrics below were extracted from the authenticated workflow job log and report archive, not inferred from old Phase C values.
 
 **Security posture:** Real AI backend tokens are never committed or injected into CI jobs; both workflows pass reserved `.invalid` HTTPS URLs and dummy placeholder tokens (`https://ci.example.invalid/`, `ci-test-placeholder-token`, `https://release.example.invalid/`, `ci-release-placeholder-token`) so downloadable APKs never leak production credentials.
 
 ### 6.2 Release Adaptation (APK vs. Executable JAR) and Current Release Status
 
-The SE321 handout specifies an executable JAR artifact, a `v1.0.0` tag, and a GitHub Release. Because **PitStop Pro is a native Android application**, it cannot produce a standalone desktop executable JAR (`java -jar`). The equivalent distributable deliverable is an **Android Package (APK)** — preferred over an Android App Bundle (AAB) for direct academic sideloading and evaluation. `.github/workflows/release.yml` packages:
-- `pitstop-pro-<tag>-debug.apk` — installable debug-signed APK (verified locally: `102,890,308` bytes, `98.12 MB`).
-- `pitstop-pro-<tag>-release-unsigned.apk` — unsigned R8-optimized release APK (verified locally: `97,596,262` bytes, `93.08 MB`; requires external signing before device installation).
-- `SHA256SUMS.txt` — checksum manifest for asset verification.
+The course accepted the native Android application as the executable package for this project. PitStop Pro is a Java/XML Android application, so the release artifact is an **Android APK**; no standalone desktop JAR or `java -jar` deliverable is required or claimed. The tag-triggered workflow packages:
+- `pitstop-pro-v1.0.0-debug.apk` — installable debug-signed APK (`102,745,039` bytes).
+- `pitstop-pro-v1.0.0-release-unsigned.apk` — unsigned R8-optimized release APK (`97,597,206` bytes); Android requires it to be signed before installation.
+- `SHA256SUMS.txt` — checksum manifest.
 
-No release signing keystore is committed (`*.jks`, `*.keystore`, `*.p12`, `secrets.properties`, and `local.properties` are gitignored). **Explicit disclosure:** As of this report, **`versionCode = 1` and `versionName = "1.0"`**, and **neither the `v1.0.0` Git tag nor the GitHub Release has been created yet**; both will be executed after Phase E merges into `integration/progressive-import` following [docs/phase-d/release-process.md](phase-d/release-process.md).
+No release signing keystore is committed or configured. The `v1.0.0` tag is published on main commit `bd21572146da1bb9041297559886b54e85242c89`; GitHub Release publication completed successfully on 22 December 2026. See [docs/phase-d/release-process.md](phase-d/release-process.md) and [the published release](https://github.com/SaimAli0001/PitStop-Pro-SCD/releases/tag/v1.0.0).
 
 ---
 
@@ -259,7 +259,7 @@ All attribution below is derived strictly from verified Git commit authorship an
 |---|---|---|
 | **Muhammad Saim Ali** (`242288`) | `44` (`35` / `9`) + Phase E commits | Initial commit & foundation (`5923817`, `aa4a538`, PR #1); Vehicle Management (Module 1, `05634be`, PR #2); Trip Tracking & GPS (Module 2, `998384b`, PR #3); Maintenance alert fix (`76edca9`, PR #7); Phases A, B (incl. 3 TDD cycles & JaCoCo), C (static analysis + 3 refactorings `5a8cf85`, `f3d51fa`, `a89698b`), D (CI/CD workflows & SDK fix `a584aef`, PR #13); Phase E Javadoc completeness gate, README, user guide & final report. |
 | **Yumna Sajal** (`242250`) | `4` (`2` / `2`) | Fuel, Expenses, Petrol Stations & Receipt OCR (Module 3, `53dddc5`, PR #4 merge `e2c1e43`); Maintenance Management (Module 4, `c16f56b`, merged via PR #5); backup media-safety fix integration (PR #8 merge `54a4be5`). |
-| **Muhammad Asif Jan** (`242256`)* | `3` (`1` / `2`) | Final Hub & AI Care Assistant integration (Module 5, `356a174`, PR #6 merge `8adc38d`); reset/restore lifecycle stabilization integration (PR #9 merge `6764892`). |
+| **Wasif John** (roll no. to confirm) | Not assigned pending identity verification | Official SE321 member name confirmed by the team. Historic repository history contains a third GitHub identity displayed as `Asif` / `Asif Khattak` for commit `356a174` and PR merge commits #6/#9; available records do not prove that identity belongs to Wasif, so those changes are not attributed to him here. |
 
 *Note (\*): Git commits appear under author names `Asif` and `Asif Khattak` sharing the same email (`asif.codespace@gmail.com`).*
 
@@ -286,4 +286,4 @@ All attribution below is derived strictly from verified Git commit authorship an
 
 ## 9. Conclusion
 
-PitStop Pro SCD delivers a working, local-first Android vehicle-ownership companion that satisfies the core SE321 engineering progression across Phases A–E: clean **EBC architecture** with seven verified design patterns, explicit runtime contracts and typed exceptions, **`37` passing test suites (`225` tests, local)** with **`82.32%` core-logic line coverage (local)**, automated **Checkstyle / PMD / SpotBugs** static analysis with three isolated behavior-preserving refactorings, **`0` missing public types/constructors/methods (local)** under a strict AST Javadoc gate with `294` generated HTML API pages, and automated **GitHub Actions CI/CD** verified remotely on **Phase D Run #3 (`#50754864415`)** and **Phase E Run #7 (`#50766413211`, PR #14, `ecc1d26`)** with all three artifacts (`pitstop-pro-debug-apk`, `pitstop-pro-javadoc`, `pitstop-pro-quality-reports`) confirmed uploaded. Remaining limitations — external AI backend hosting, deferred concurrency/UI debt, APK-vs-JAR platform adaptation, and pending `v1.0.0` tagging/release — are disclosed transparently so the project can proceed cleanly to final viva evaluation and release publication.
+PitStop Pro SCD delivers a working, local-first Android vehicle-ownership companion across SE321 Phases A–E. The final tagged release passed **38 suites / 232 tests**, achieved **82.68% core-logic line coverage**, completed static analysis with **0 Checkstyle errors**, generated **305 Javadoc HTML files**, and published both Android APK variants with SHA-256 checksums. PR #17 is merged into `main`, tag `v1.0.0` is present, and the GitHub Release is live. Remaining academic closeout items are manual: live demonstration/viva, official roll-number confirmation for Wasif John, and evidence mapping between Wasif and the historical third GitHub identity before assigning individual commit credit. Technical limitations such as the external AI backend, unsigned release APK and deferred service/UI debt are disclosed rather than hidden.

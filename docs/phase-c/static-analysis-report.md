@@ -164,3 +164,20 @@ Command executed for both baseline and final verification:
   - `app/build/reports/jacoco/full/jacocoFullTestReport.xml`
   - `app/build/reports/jacoco/service/jacocoServiceTestReport.xml`
 - **Unit test XML results:** `app/build/test-results/testDebugUnitTest/`
+
+
+## 5. Final v1.0.0 Release-Run Snapshot (22 December 2026)
+
+The numeric comparisons in Sections 2–3 above remain **Phase C historical checkpoint measurements**. The later tagged release workflow was rerun on main commit `bd21572146da1bb9041297559886b54e85242c89` (Release Run #1: [51092684061](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061)). Its extracted report archive confirms:
+
+| Final release-run measure | Result |
+|---|---:|
+| JUnit / Robolectric | 38 suites / 232 tests; 0 failures, 0 errors, 0 skipped |
+| Core line / branch coverage | 82.68% (5,294/6,403) / 59.16% (2,421/4,092) |
+| Full app line / branch coverage | 57.42% (7,970/13,879) / 42.90% (3,289/7,666) |
+| Service line / branch coverage | 26.27% (636/2,421) / 19.88% (272/1,368) |
+| Checkstyle | 0 errors; 91 warnings |
+| PMD | 171 findings: 6 intentional P1 null contracts and 165 P3 |
+| SpotBugs | 97 findings |
+
+The CI zero-error Checkstyle gate passed. PMD and SpotBugs are executed and their findings are retained for transparency; the pipeline does not claim those tools have zero findings.

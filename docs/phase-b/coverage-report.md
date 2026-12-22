@@ -89,3 +89,18 @@ Command executed:
 - **Core Business Logic:** `app/build/reports/jacoco/core/jacocoCoreLogicTestReport.xml` and `app/build/reports/jacoco/core/html/index.html`
 - **Service Layer:** `app/build/reports/jacoco/service/jacocoServiceTestReport.xml` and `app/build/reports/jacoco/service/html/index.html`
 - **Execution Data:** `app/build/outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec`
+
+
+## 6. Final Tagged Release Snapshot (Separate from the Historical Phase B Checkpoint)
+
+Phase B's 82.02% core line value above is preserved as the phase-exit measurement. The final v1.0.0 release workflow subsequently re-ran the suite on main/tag commit `bd21572146da1bb9041297559886b54e85242c89` and confirmed:
+
+| Final release measure | Result |
+|---|---:|
+| Unit tests | 38 suites / 232 tests; 0 failures, 0 errors, 0 skipped |
+| Core line coverage | 5,294 / 6,403 = **82.68%** (gate: ≥70%) |
+| Core branch coverage | 2,421 / 4,092 = **59.16%** |
+| Full app line / branch | 57.42% / 42.90% |
+| Service line / branch | 26.27% / 19.88% |
+
+Source: [successful Release Run #1](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061), with JUnit XML and JaCoCo XML/HTML reports preserved in the release verification report archive. These values are the final tagged snapshot, not a retroactive replacement for the original Phase B measurement.
