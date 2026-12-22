@@ -2,7 +2,7 @@
 
 **Project:** PitStop Pro  
 **Course:** SE321 Software Construction & Development  
-**Official team names:** Muhammad Saim Ali, Yumna Sajal, Wasif John (roll number pending official record)
+**Official team:** Muhammad Saim Ali (242288), Yumna Sajal (242250), Muhammad Asif Jan (242256)
 
 The separately supplied 37-page `Assignment_3_PitStopPro_Solved.docx` (and its PDF rendering) contains the Assignment 3 UML design material. It is supplied as a submission handoff file and is not claimed as a committed binary in this documentation-only PR.
 

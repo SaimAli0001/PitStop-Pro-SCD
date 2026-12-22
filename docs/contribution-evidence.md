@@ -26,14 +26,14 @@ Three distinct collaboration roles are deliberately separated:
 |---|---|---|---:|---:|
 | **Muhammad Saim Ali** | `242288` | `M. Saim Ali <msaimali2045@gmail.com>` | `35` non-merge / `9` PR merges (`#1`, `#2`, `#3`, `#5`, `#7`, `#10`, `#11`, `#12`, `#13`) | `9` non-merge |
 | **Yumna Sajal** | `242250` | `Yumna Sajal <yumnasajal006@gmail.com>` | `2` non-merge / `2` PR merges (`#4`, `#8`) | `0` |
-| **Wasif John** | *Pending official roll number* | Official third SE321 member as confirmed by the team. Historic third GitHub identity appears as `Asif <asif.codespace@gmail.com>` (commit `356a174`) / `Asif Khattak <asif.codespace@gmail.com>` (PR merges #6/#9); the account-to-member mapping is **not verified**. | Historic identity only: `1` non-merge / `2` PR merges; **not attributed to Wasif** pending confirmation. | `0` |
+| **Muhammad Asif Jan** | `242256` | Git identity confirmed by the member: `Asif <asif.codespace@gmail.com>` (commit `356a174`) / `Asif Khattak <asif.codespace@gmail.com>` (PR merges #6/#9). | `1` non-merge / `2` PR merges (`#6`, `#9`) | `0` |
 | **Total** | | | **`38` non-merge / `13` PR merges (`51` commits)** | **`9` non-merge** |
 
 *Note on cross-member merge participation:*
 - PR `#5` (`beab04b`, Yumna's Module 4 commit `c16f56b`) was **merged by Muhammad Saim Ali**.
 - PR `#8` (`54a4be5`, Saim's backup media-safety commit `24521dd`) was **merged by Yumna Sajal**.
-- PR `#9` (`6764892`, Saim's reset/restore lifecycle commit `ce7e251`) was merged under the historic third GitHub account display name `Asif Khattak`; the official-member mapping is not verified.
-- PRs `#1`–`#3`, `#7`, `#10`–`#13` were authored and merged by Muhammad Saim Ali; PR `#4` by Yumna Sajal; PR #6 shows the historic third GitHub account identity recorded as `Asif Khattak`. No formal member attribution is inferred from that account name.
+- PR `#9` (`6764892`, Saim's reset/restore lifecycle commit `ce7e251`) was merged under the GitHub display name `Asif Khattak`; Muhammad Asif Jan confirms this is his account.
+- PRs `#1`–`#3`, `#7`, `#10`–`#13` were authored and merged by Muhammad Saim Ali; PR `#4` by Yumna Sajal; PR #6 was authored/merged under the Git identity confirmed by Muhammad Asif Jan.
 
 ---
 
@@ -96,9 +96,9 @@ Three distinct collaboration roles are deliberately separated:
 
 ---
 
-### 3.3 Historic third GitHub account identity (display name `Asif`; official member mapping pending)
+### 3.3 Muhammad Asif Jan (`242256`)
 
-- **Evidence boundary:** This section records the Git identity exactly as it appears in repository history. The official third SE321 member is Wasif John, as confirmed by the team; however, no verified evidence currently links Wasif to this GitHub account. Therefore, the following historical commits and merges are not assigned to Wasif until the account owner confirms the mapping.
+- **Identity confirmation:** Muhammad Asif Jan (`242256`) confirms that the historic GitHub author identity `Asif <asif.codespace@gmail.com>` and merge identity `Asif Khattak <asif.codespace@gmail.com>` are his. Git history retains those exact recorded display names; this report associates them with the official member based on his confirmation.
   - *Identity note:* commit `356a174` recorded `Asif <asif.codespace@gmail.com>`, while GitHub web merges `8adc38d` and `6764892` recorded `Asif Khattak <asif.codespace@gmail.com>` (same email address). These are historic Git metadata, not proof of Wasif's account ownership.
 - **Verified commits & merged PRs:**
   - **Module 5 — Final Hub, Shared Infrastructure, Backup & AI Assistant:** authored `356a174` (`feat(final-hub): import shared hub and assistant [WIP]`), merged by Asif in PR `#6` (`8adc38d`).

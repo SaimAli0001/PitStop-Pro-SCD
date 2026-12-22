@@ -50,9 +50,9 @@ This checklist distinguishes repository/release evidence from manual presentatio
 | README and user guide | Complete | Repository root and `docs/user-guide.md` |
 | Javadoc | Complete | 305 HTML files generated and uploaded in main CI Run #17; preserved in handoff |
 | Final report (8–10 pages) | Prepared | 9-page Word/PDF report in handoff |
-| Group cover sheet | Prepared, not final-print ready | Fill group number and Wasif John’s official roll number |
+| Group cover sheet | Prepared, not final-print ready | Fill the group number only; all member names and roll numbers are confirmed |
 | Demo (10–12 minutes) | **To perform live** | Follow `docs/demo-script.md`; rehearse on the final debug APK |
-| Individual contribution evidence | **Partially verified** | Confirm Wasif John’s roll number and confirm whether the historical third GitHub account belongs to him before attributing commits/PRs |
+| Individual contribution evidence | Complete based on repository history and member confirmation | Asif Jan confirms the historic `Asif` / `Asif Khattak` Git identities; see contribution evidence |
 
 ## Final manual actions
 
