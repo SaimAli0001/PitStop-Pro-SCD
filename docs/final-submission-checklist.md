@@ -56,9 +56,8 @@ This checklist distinguishes repository/release evidence from manual presentatio
 
 ## Final manual actions
 
-1. Fill in the group number and verify Wasif John’s roll number from an official university record.
-2. Ask Wasif to confirm his GitHub account/commit identity. Do not assign the historical `Asif` account commits to him until confirmed.
-3. Rehearse and perform the 10–12 minute Android demo, ensuring each member can explain their own contributions and the code they present.
-4. Before printing, cross-check every detailed sequence diagram against Assignment 3's lifeline/message/combined-fragment rules.
+1. Fill in the group number on the cover sheet.
+2. Rehearse and perform the 10–12 minute Android demo, ensuring each member can explain their own contributions and the code they present.
+3. Before printing, cross-check every detailed sequence diagram against Assignment 3's lifeline/message/combined-fragment rules.
 
 The Android APK is the executable package accepted for this project; no `java -jar` artifact is part of this submission.
