@@ -4,7 +4,7 @@
 **Program:** BS Software Engineering, 5th Semester — Air University Islamabad
 **Submitted to:** Ma’am Hina Khan
 **Repository:** [SaimAli0001/PitStop-Pro-SCD](https://github.com/SaimAli0001/PitStop-Pro-SCD) (`main`, merge commit `bd21572146da1bb9041297559886b54e85242c89`; release tag `v1.0.0`)
-**Official SE321 Team:** Muhammad Saim Ali (`242288`) · Yumna Sajal (`242250`) · Wasif John (roll number pending official confirmation)
+**Official SE321 Team:** Muhammad Saim Ali (`242288`) · Yumna Sajal (`242250`) · Muhammad Asif Jan (`242256`)
 **Report Date:** 22 December 2026
 
 ---
@@ -259,7 +259,7 @@ All attribution below is derived strictly from verified Git commit authorship an
 |---|---|---|
 | **Muhammad Saim Ali** (`242288`) | `44` (`35` / `9`) + Phase E commits | Initial commit & foundation (`5923817`, `aa4a538`, PR #1); Vehicle Management (Module 1, `05634be`, PR #2); Trip Tracking & GPS (Module 2, `998384b`, PR #3); Maintenance alert fix (`76edca9`, PR #7); Phases A, B (incl. 3 TDD cycles & JaCoCo), C (static analysis + 3 refactorings `5a8cf85`, `f3d51fa`, `a89698b`), D (CI/CD workflows & SDK fix `a584aef`, PR #13); Phase E Javadoc completeness gate, README, user guide & final report. |
 | **Yumna Sajal** (`242250`) | `4` (`2` / `2`) | Fuel, Expenses, Petrol Stations & Receipt OCR (Module 3, `53dddc5`, PR #4 merge `e2c1e43`); Maintenance Management (Module 4, `c16f56b`, merged via PR #5); backup media-safety fix integration (PR #8 merge `54a4be5`). |
-| **Wasif John** (roll no. to confirm) | Not assigned pending identity verification | Official SE321 member name confirmed by the team. Historic repository history contains a third GitHub identity displayed as `Asif` / `Asif Khattak` for commit `356a174` and PR merge commits #6/#9; available records do not prove that identity belongs to Wasif, so those changes are not attributed to him here. |
+| **Muhammad Asif Jan** (`242256`) | `3` (`1` / `2`) | Final Hub & AI Care Assistant integration (Module 5, `356a174`, PR #6 merge `8adc38d`); reset/restore lifecycle stabilization integration (PR #9 merge `6764892`). The member confirms the historic Git author display names `Asif` / `Asif Khattak` refer to his account. |
 
 *Note (\*): Git commits appear under author names `Asif` and `Asif Khattak` sharing the same email (`asif.codespace@gmail.com`).*
 
@@ -286,4 +286,4 @@ All attribution below is derived strictly from verified Git commit authorship an
 
 ## 9. Conclusion
 
-PitStop Pro SCD delivers a working, local-first Android vehicle-ownership companion across SE321 Phases A–E. The final tagged release passed **38 suites / 232 tests**, achieved **82.68% core-logic line coverage**, completed static analysis with **0 Checkstyle errors**, generated **305 Javadoc HTML files**, and published both Android APK variants with SHA-256 checksums. PR #17 is merged into `main`, tag `v1.0.0` is present, and the GitHub Release is live. Remaining academic closeout items are manual: live demonstration/viva, official roll-number confirmation for Wasif John, and evidence mapping between Wasif and the historical third GitHub identity before assigning individual commit credit. Technical limitations such as the external AI backend, unsigned release APK and deferred service/UI debt are disclosed rather than hidden.
+PitStop Pro SCD delivers a working, local-first Android vehicle-ownership companion across SE321 Phases A–E. The final tagged release passed **38 suites / 232 tests**, achieved **82.68% core-logic line coverage**, completed static analysis with **0 Checkstyle errors**, generated **305 Javadoc HTML files**, and published both Android APK variants with SHA-256 checksums. PR #17 is merged into `main`, tag `v1.0.0` is present, and the GitHub Release is live. Remaining academic closeout items are manual: live demonstration/viva and final group-number entry on the cover sheet. The three-member roster and historic third GitHub identity mapping have been confirmed by the team. Technical limitations such as the external AI backend, unsigned release APK and deferred service/UI debt are disclosed rather than hidden.

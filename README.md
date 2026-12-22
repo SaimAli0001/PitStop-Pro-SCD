@@ -209,4 +209,4 @@ Run from the repository root (use `./gradlew` on macOS/Linux or `.\gradlew.bat` 
 |---|---|---|
 | **Muhammad Saim Ali** | `242288` | Project foundation, Vehicle Management (Module 1, PR #2), Trip Tracking & GPS (Module 2, PR #3), maintenance alert stabilization (PR #7), Phases A–D compliance, testing/TDD, static analysis & refactorings, CI/CD workflows (PRs #10–#13), and Phase E Javadoc/documentation. |
 | **Yumna Sajal** | `242250` | Fuel, Expenses, Petrol Stations & Receipt OCR (Module 3, PR #4), Maintenance Management (Module 4, PR #5 source commit `c16f56b`), and backup media-safety fix integration (PR #8). |
-| **Wasif John** | *To confirm* | Official third SE321 member as confirmed by the team. Historic GitHub account mapping and individual commit attribution are pending verification; no historic commits are reassigned without evidence. |
+| **Muhammad Asif Jan** | `242256` | Final Hub & AI Care Assistant integration (Module 5, PR #6), and reset/restore lifecycle stabilization merge (PR #9). Historic Git author display names (`Asif` / `Asif Khattak`) are confirmed by the member as his account identity. |
