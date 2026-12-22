@@ -1,79 +1,47 @@
-# PitStop Pro SCD — Release Process & Branch Protection
+# PitStop Pro SCD — Release Process and Published v1.0.0
 
-**Target milestone:** `v1.0.0` (not yet bumped, tagged, or published)
-**Current app config:** `versionCode = 1`, `versionName = "1.0"` (`app/build.gradle.kts`)
+**Release status:** Published successfully on 22 December 2026.
 
----
+| Item | Final value |
+|---|---|
+| App version | `versionName = 1.0.0` |
+| Android version code | `versionCode = 2` |
+| Main commit | `bd21572146da1bb9041297559886b54e85242c89` |
+| Tag | `v1.0.0` |
+| GitHub Release | [PitStop Pro v1.0.0](https://github.com/SaimAli0001/PitStop-Pro-SCD/releases/tag/v1.0.0) |
+| Main CI | [Run #17 - success](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51089428056) |
+| Release workflow | [Run #1 - success](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061) |
 
-## 1. Signing Status & Distribution Policy
+## 1. Platform-specific package
 
-The repository intentionally contains **no release signing keystore** (`*.jks` / `*.keystore` / `*.p12` / `secrets.properties` are blocked by `.gitignore`).
+PitStop Pro is a native Android application written in Java and XML. The course accepted the Android application as the executable package for this project. The deliverable is therefore an Android APK; no desktop Java application or `java -jar` file is required or claimed.
 
-For academic release `v1.0.0`, the release workflow publishes **three assets**:
-1. **`pitstop-pro-v1.0.0-debug.apk`** — Installable debug-signed APK suitable for direct sideloading and evaluation (built with non-sensitive CI placeholder backend configuration; no production tokens embedded).
-2. **`pitstop-pro-v1.0.0-release-unsigned.apk`** — Unsigned release APK proving full release compilation and R8 optimization (`optimization.enable = true`). Android requires signing before installation.
-3. **`SHA256SUMS.txt`** — SHA-256 checksums for verifying downloaded asset integrity.
+The published release contains:
 
-### Optional Future Production Signing (Not Required for Academic `v1.0.0`)
-If signed release APKs are later required, store the following strictly as encrypted **GitHub Actions Repository Secrets** (never commit keys):
-- `RELEASE_KEYSTORE_BASE64`
-- `RELEASE_KEYSTORE_PASSWORD`
-- `RELEASE_KEY_ALIAS`
-- `RELEASE_KEY_PASSWORD`
+1. `pitstop-pro-v1.0.0-debug.apk` — debug-signed and installable for academic evaluation.
+2. `pitstop-pro-v1.0.0-release-unsigned.apk` — R8-optimized release build; it must be signed externally before Android installation.
+3. `SHA256SUMS.txt` — checksums for the two APK assets.
 
-Decode the keystore to a temporary path on the runner during the release job, pass it to Gradle `signingConfigs.release` via `providers.environmentVariable(...)`, and delete it in an `if: always()` cleanup step.
+No private release signing keystore is committed or configured. This is intentional for the academic release.
 
----
+## 2. Release verification
 
-## 2. Step-by-Step `v1.0.0` Release Procedure
+The tag-triggered workflow reran unit tests, the core-logic coverage gate, static analysis, and both APK builds before publishing the GitHub Release.
 
-Execute these steps **only after** `feature/scd-phase-d-cicd` is merged into `integration/progressive-import` and CI is green:
+Final evidence:
+- 38 JVM/Robolectric suites and 232 tests passed (0 failures, 0 errors, 0 skipped).
+- Core business-logic line coverage: 82.68% (minimum required: 70%).
+- Checkstyle: 0 errors and 91 warnings.
+- PMD: 171 findings (6 intentional P1 null-contract findings and 165 P3).
+- SpotBugs: 97 findings.
+- Javadoc generated in main CI: 305 HTML files.
 
-1. **Create release branch:**
-   ```bash
-   git checkout integration/progressive-import
-   git pull origin integration/progressive-import
-   git checkout -b release/v1.0.0
-   ```
-2. **Bump version & finalize changelog:**
-   - Update `versionName = "1.0.0"` (and `versionCode` if needed) in `app/build.gradle.kts`.
-   - Move `[Unreleased] — Planned 1.0.0` entries in `CHANGELOG.md` under `## [1.0.0] - YYYY-MM-DD`.
-   - Commit: `chore(release): prepare v1.0.0`.
-3. **Verify via Pull Request:**
-   - Open PR `release/v1.0.0 → integration/progressive-import` (and promote to `main` if desired).
-   - Confirm `Android CI` (`Verify, Analyze, and Build Debug APK`) passes all gates.
-4. **Merge & tag:**
-   ```bash
-   git checkout integration/progressive-import
-   git pull origin integration/progressive-import
-   git tag -a v1.0.0 -m "PitStop Pro SCD v1.0.0"
-   git push origin v1.0.0
-   ```
-5. **Automated publication:**
-   - Pushing `v1.0.0` triggers `.github/workflows/release.yml`.
-   - Verify the GitHub Release page contains generated release notes, both clearly labelled APKs, and `SHA256SUMS.txt`.
-6. **Verify downloaded checksums:**
-   ```bash
-   sha256sum -c SHA256SUMS.txt
-   ```
+See [latest-release-run-evidence.md](../quality/latest-release-run-evidence.md) for exact APK sizes, SHA-256 digests and workflow run IDs.
 
----
+## 3. Safe follow-up release process
 
-## 3. Rollback Procedure
+Any future correction must be made on a short-lived branch from the latest `main`, reviewed in a pull request, and verified by CI before merge. A bug-fix release should increment the patch version and Android version code (for example, `1.0.1` / `versionCode = 3`) and use a new immutable tag. Do not replace the existing `v1.0.0` tag or silently overwrite its assets.
 
-If a critical defect is found after publishing `v1.0.0`:
-1. Mark the GitHub Release as a pre-release or add a warning notice at the top of the release notes (do not silently overwrite tagged binaries).
-2. Fix the defect on a `hotfix/v1.0.1` branch from `v1.0.0`, merge through PR + CI gates, bump `versionName = "1.0.1"` / `versionCode`, and tag `v1.0.1`.
+## 4. Optional production signing
 
----
-
-## 4. Required Manual GitHub Branch-Protection Settings
-
-GitHub branch protection rules cannot be configured from inside the repository alone. Configure them in **GitHub → Settings → Branches → Branch protection rules** for both `integration/progressive-import` and `main`:
-
-1. Enable **Require a pull request before merging** (minimum 1 approving review recommended).
-2. Enable **Require status checks to pass before merging**:
-   - Select required check: **`Verify, Analyze, and Build Debug APK`** *(from `android-ci.yml`; appears after the first workflow run)*.
-   - Enable **Require branches to be up to date before merging**.
-3. Enable **Require conversation resolution before merging**.
-4. Disable force pushes and branch deletion on protected branches.
+A signed production APK is only needed if later distribution requirements demand it. If so, use encrypted GitHub Actions repository secrets for the signing keystore and passwords, never commit the keystore, and add a separate signing verification step. This optional configuration is outside the delivered academic v1.0.0 scope.

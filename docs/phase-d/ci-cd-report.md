@@ -39,9 +39,9 @@ Phase D introduces automated continuous integration, native core-logic coverage 
 
 | Gate | Behavior | Threshold / Mechanism |
 |---|---|---|
-| **Unit tests (`testDebugUnitTest`)** | **Hard fail** | All JVM/Robolectric suites must pass (baseline: **37 suites / 225 tests**) |
-| **Core-logic coverage (`jacocoCoreCoverageVerification`)** | **Hard fail** | Native Gradle `JacocoCoverageVerification` over the exact `coreLogicCoverageIncludes` / `generatedCoverageExcludes` sets; fails if `LINE` ratio `< 0.70` (current: **82.32%**) |
-| **Static analysis (`staticAnalysis`)** | **Execution + Zero-Error Gate** | Checkstyle `14.5.0`, PMD `7.24.0`, and SpotBugs `4.10.5` must execute cleanly; inline parser verifies **0 Checkstyle `error`-severity violations** without breaking CI on the documented Phase C warning baseline (`91` Checkstyle warnings, `170` PMD, `97` SpotBugs) |
+| **Unit tests (`testDebugUnitTest`)** | **Hard fail** | All JVM/Robolectric suites must pass (final release run: **38 suites / 232 tests**) |
+| **Core-logic coverage (`jacocoCoreCoverageVerification`)** | **Hard fail** | Native Gradle `JacocoCoverageVerification` over the exact `coreLogicCoverageIncludes` / `generatedCoverageExcludes` sets; fails if `LINE` ratio `< 0.70` (final release run: **82.68%**) |
+| **Static analysis (`staticAnalysis`)** | **Execution + Zero-Error Gate** | Checkstyle `14.5.0`, PMD `7.24.0`, and SpotBugs `4.10.5` must execute cleanly; inline parser verifies **0 Checkstyle `error`-severity violations** without breaking CI on the documented Phase C warning baseline (`91` Checkstyle warnings, `171` PMD, `97` SpotBugs in the final release run) |
 | **Debug APK build (`assembleDebug`)** | **Hard fail** | Required before uploading `pitstop-pro-debug-apk` |
 | **Release APK build (`assembleRelease`)** | **Hard fail (Release workflow)** | Confirms R8/optimization packaging succeeds on version tags |
 | **Emulator tests (`connectedDebugAndroidTest`)** | **Excluded** | Intentionally omitted from GitHub-hosted Linux runners |
@@ -74,12 +74,22 @@ All four backend settings (`AI_BACKEND_BASE_URL`, `AI_BACKEND_ACCESS_TOKEN`, `AI
 
 | Requirement | Status |
 |---|---|
-| CI workflow on pushes (`integration/progressive-import`, `main`, `feature/**`, `release/**`) & PRs | **Implemented** (awaiting first live GitHub Actions run) |
+| CI workflow on pushes (`integration/progressive-import`, `main`, `feature/**`, `release/**`) & PRs | **Verified** — main CI Run #17 succeeded |
 | Configuration-cache-safe env fallback + non-secret CI values | **Implemented & verified locally** (`870ac0c`) |
-| Native ≥ 70% core-logic coverage gate (`jacocoCoreCoverageVerification`) | **Implemented & verified locally** (`870ac0c`, 82.32%) |
+| Native ≥ 70% core-logic coverage gate (`jacocoCoreCoverageVerification`) | **Passed in final release run** — 82.68% core line coverage |
 | Executable `gradlew` (`100755`) | **Implemented & verified** (`7c4dcdc`) |
-| Downloadable debug APK & diagnostic report artifacts + job summary | **Implemented** (awaiting first live GitHub Actions run) |
-| Tag-triggered release workflow (`v*.*.*`), labelled APKs, `SHA256SUMS.txt` | **Implemented** (`87664db`; tag not yet created) |
+| Downloadable debug APK, Javadoc and diagnostic report artifacts | **Uploaded** by main CI Run #17 |
+| Tag-triggered release workflow (`v*.*.*`), labelled APKs, `SHA256SUMS.txt` | **Published** — Release Run #1 on `v1.0.0` succeeded |
 | `CHANGELOG.md` and `docs/phase-d/` | **Implemented** |
 | Release signing keystore | **Not configured (documented intentionally)** — debug APK installable, release APK unsigned |
-| Live GitHub Actions run verification | **Pending** (branch not yet pushed) |
+| Live GitHub Actions run verification | **Complete** — main CI Run #17 and Release Run #1 succeeded |
+
+
+## 7. Final v1.0.0 Release Verification (22 December 2026)
+
+- **Main CI Run #17:** [Successful run](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51089428056) on merge commit `bd21572146da1bb9041297559886b54e85242c89`. It completed unit tests, JaCoCo core coverage verification, static analysis, Javadoc completeness, generation of Javadoc, and debug APK packaging.
+- **Tag-triggered Release Run #1:** [Successful run](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061) on tag `v1.0.0`. It built debug and unsigned release APKs, generated checksums, uploaded reports and published the GitHub Release.
+- **Final run metrics:** 38 suites / 232 tests; 0 failures, 0 errors, 0 skipped; core line coverage 5,294/6,403 (82.68%); core branch coverage 2,421/4,092 (59.16%); Checkstyle 0 errors / 91 warnings; PMD 171 findings (6 intentional P1 contracts, 165 P3); SpotBugs 97 findings.
+- **Javadoc:** 305 HTML files were generated and uploaded in main CI Run #17.
+- **Release package:** the Android APK is the package accepted for this native Android project. The debug APK is installable; the R8 release APK is unsigned. No desktop JAR is required or claimed.
+- **Integrity:** `SHA256SUMS.txt` is attached to the GitHub Release. The published APK digests are recorded in [the release evidence](quality/latest-release-run-evidence.md).

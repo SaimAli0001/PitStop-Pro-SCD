@@ -2,13 +2,23 @@
 
 > **Your car. Your care. Your control.**
 
-[![Android CI](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/workflows/android-ci.yml/badge.svg?branch=integration/progressive-import)](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/workflows/android-ci.yml)
+[![Android CI](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/workflows/android-ci.yml)
 
 **PitStop Pro SCD** is a local-first Android application built in Java and XML for managing multi-vehicle ownership — GPS trip estimation, fuel logging and full-tank economy, maintenance scheduling and alerts, categorized expenses, on-device receipt OCR, and optional AI vehicle-care guidance — developed for **SE321 Software Construction & Development** (BS Software Engineering, 5th Semester, Air University Islamabad; submitted to **Ma’am Hina Khan**).
 
 Core records live locally on the device in **Room SQLite** with **zero account requirement** and full offline usability.
 
 ---
+
+## v1.0.0 Release Status
+
+<escape>**Published:** 22 December 2026. PR #17 merged into `main`, tag `v1.0.0` points to `bd21572146da1bb9041297559886b54e85242c89`, and the tag-triggered release workflow completed successfully.</escape>
+
+- [GitHub Release v1.0.0](https://github.com/SaimAli0001/PitStop-Pro-SCD/releases/tag/v1.0.0) includes an installable debug-signed APK, an unsigned R8 release APK, and `SHA256SUMS.txt`.
+- Final release run: 38 suites / 232 tests, 82.68% core line coverage, 0 Checkstyle errors, PMD 171 findings, and SpotBugs 97 findings.
+- Javadoc generation in main CI Run #17 produced 305 HTML files.
+
+**Package note:** PitStop Pro is a native Android application. The accepted course package is the Android APK; a desktop `java -jar` deliverable is not part of this project.
 
 ## Implemented Features
 
@@ -75,7 +85,7 @@ PitStop-Pro-SCD/
 │       │   ├── exception/          # PitStopException hierarchy
 │       │   ├── service/            # Tracking service, receivers, worker, OCR, Overpass & notifications
 │       │   └── utils/              # GeoUtils, FormatUtils, PitStopLogger, ImageLoadUtils, helpers
-│       └── test/                   # 37 JVM & Robolectric unit test suites (225 tests)
+│       └── test/                   # 38 JVM & Robolectric unit test suites (232 tests)
 ├── config/
 │   ├── checkstyle/                 # checkstyle.xml & javadoc-completeness.xml
 │   ├── pmd/ruleset.xml             # PMD 7 ruleset
@@ -103,7 +113,7 @@ PitStop-Pro-SCD/
 ```bash
 git clone https://github.com/SaimAli0001/PitStop-Pro-SCD.git
 cd PitStop-Pro-SCD
-git checkout integration/progressive-import
+git checkout main
 ```
 
 ### AI Backend Configuration (No Secrets Committed)
@@ -137,7 +147,7 @@ AI_BACKEND_ACCESS_TOKEN=your-dev-token
 Run from the repository root (use `./gradlew` on macOS/Linux or `.\gradlew.bat` on Windows PowerShell):
 
 ```powershell
-# Unit tests (37 suites / 225 tests)
+# Unit tests (38 suites / 232 tests)
 .\gradlew.bat testDebugUnitTest --no-daemon --console=plain
 
 # JaCoCo coverage reports (core, full app, service) + >= 70% core line gate
@@ -180,6 +190,10 @@ Run from the repository root (use `./gradlew` on macOS/Linux or `.\gradlew.bat` 
 
 ## Documentation & Deliverables
 
+- **Assignment 3 diagrams:** [docs/design/assignment-3-design-index.md](docs/design/assignment-3-design-index.md)
+- **Latest release evidence:** [docs/quality/latest-release-run-evidence.md](docs/quality/latest-release-run-evidence.md)
+- **Final submission checklist:** [docs/final-submission-checklist.md](docs/final-submission-checklist.md)
+
 - **User Guide:** [docs/user-guide.md](docs/user-guide.md)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **Phase A — Design & Coding Standards:** [Patterns](docs/phase-a/patterns.md) · [Specifications](docs/phase-a/specifications.md) · [Error Handling](docs/phase-a/error-handling.md) · [Concurrency](docs/phase-a/concurrency.md)
@@ -189,7 +203,7 @@ Run from the repository root (use `./gradlew` on macOS/Linux or `.\gradlew.bat` 
 
 ---
 
-## SCD Team & Verified Git Contributions
+## SE321 Team & Verified Git Contributions
 
 | Member | Student ID | Contributions Grounded in Repository History |
 |---|---|---|
