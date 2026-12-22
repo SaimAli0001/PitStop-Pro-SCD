@@ -2,6 +2,7 @@
 
 > **Repository:** `SaimAli0001/PitStop-Pro-SCD` (private GitHub repository)
 > **Integrated baseline:** `1a3db08` (`integration/progressive-import`, 51 commits: 38 non-merge + 13 PR merges `#1`–`#13`)
+> **Final submission:** `main` at `bd21572146da1bb9041297559886b54e85242c89`; tag `v1.0.0` published.
 > **Phase E branch:** `feature/scd-phase-e-delivery` (`866d026` through `48e389d` — 9 commits prior to Step 4 documentation)
 
 ---
@@ -25,14 +26,14 @@ Three distinct collaboration roles are deliberately separated:
 |---|---|---|---:|---:|
 | **Muhammad Saim Ali** | `242288` | `M. Saim Ali <msaimali2045@gmail.com>` | `35` non-merge / `9` PR merges (`#1`, `#2`, `#3`, `#5`, `#7`, `#10`, `#11`, `#12`, `#13`) | `9` non-merge |
 | **Yumna Sajal** | `242250` | `Yumna Sajal <yumnasajal006@gmail.com>` | `2` non-merge / `2` PR merges (`#4`, `#8`) | `0` |
-| **Muhammad Asif Jan** | `242256` | `Asif <asif.codespace@gmail.com>` (commit `356a174`) / `Asif Khattak <asif.codespace@gmail.com>` (PR merges `#6`, `#9`) | `1` non-merge / `2` PR merges (`#6`, `#9`) | `0` |
+| **Wasif John** | *Pending official roll number* | Official third SE321 member as confirmed by the team. Historic third GitHub identity appears as `Asif <asif.codespace@gmail.com>` (commit `356a174`) / `Asif Khattak <asif.codespace@gmail.com>` (PR merges #6/#9); the account-to-member mapping is **not verified**. | Historic identity only: `1` non-merge / `2` PR merges; **not attributed to Wasif** pending confirmation. | `0` |
 | **Total** | | | **`38` non-merge / `13` PR merges (`51` commits)** | **`9` non-merge** |
 
 *Note on cross-member merge participation:*
 - PR `#5` (`beab04b`, Yumna's Module 4 commit `c16f56b`) was **merged by Muhammad Saim Ali**.
 - PR `#8` (`54a4be5`, Saim's backup media-safety commit `24521dd`) was **merged by Yumna Sajal**.
-- PR `#9` (`6764892`, Saim's reset/restore lifecycle commit `ce7e251`) was **merged by Muhammad Asif Jan**.
-- PRs `#1`–`#3`, `#7`, `#10`–`#13` were authored and merged by Muhammad Saim Ali; PR `#4` by Yumna Sajal; PR `#6` by Muhammad Asif Jan.
+- PR `#9` (`6764892`, Saim's reset/restore lifecycle commit `ce7e251`) was merged under the historic third GitHub account display name `Asif Khattak`; the official-member mapping is not verified.
+- PRs `#1`–`#3`, `#7`, `#10`–`#13` were authored and merged by Muhammad Saim Ali; PR `#4` by Yumna Sajal; PR #6 shows the historic third GitHub account identity recorded as `Asif Khattak`. No formal member attribution is inferred from that account name.
 
 ---
 
@@ -95,10 +96,10 @@ Three distinct collaboration roles are deliberately separated:
 
 ---
 
-### 3.3 Muhammad Asif Jan (`242256`)
+### 3.3 Historic third GitHub account identity (display name `Asif`; official member mapping pending)
 
-- **Role evidence:** Commit author on `1` non-merge commit on `1a3db08`, and merge-commit author on `2` PRs (`#6`, `#9`).
-  - *Identity note:* commit `356a174` recorded `Asif <asif.codespace@gmail.com>`, while GitHub web merges `8adc38d` and `6764892` recorded `Asif Khattak <asif.codespace@gmail.com>` (same email address).
+- **Evidence boundary:** This section records the Git identity exactly as it appears in repository history. The official third SE321 member is Wasif John, as confirmed by the team; however, no verified evidence currently links Wasif to this GitHub account. Therefore, the following historical commits and merges are not assigned to Wasif until the account owner confirms the mapping.
+  - *Identity note:* commit `356a174` recorded `Asif <asif.codespace@gmail.com>`, while GitHub web merges `8adc38d` and `6764892` recorded `Asif Khattak <asif.codespace@gmail.com>` (same email address). These are historic Git metadata, not proof of Wasif's account ownership.
 - **Verified commits & merged PRs:**
   - **Module 5 — Final Hub, Shared Infrastructure, Backup & AI Assistant:** authored `356a174` (`feat(final-hub): import shared hub and assistant [WIP]`), merged by Asif in PR `#6` (`8adc38d`).
   - **Cross-member merge participation:** merged Saim's reset/restore lifecycle PR `#9` (`6764892`, integrating commit `ce7e251`) — merge participation only, not code authorship of `ce7e251`.
@@ -178,7 +179,7 @@ Use this checklist to rehearse all seven core SE321 evaluation areas against the
 - [ ] **Q:** What gates run automatically in CI, and how did you adapt release packaging for Android?
   - **Evidence:**
     - `.github/workflows/android-ci.yml`: runs `./gradlew testDebugUnitTest jacocoTestReport jacocoCoreCoverageVerification staticAnalysis assembleDebug` on pushes and PRs targeting `integration/progressive-import`, using safe reserved `.invalid` URLs and dummy placeholder tokens (`AI_BACKEND_*`) so no secrets enter CI APKs.
-    - `jacocoCoreCoverageVerification` enforces **>= 70% core business-logic LINE coverage** (actual: **`82.32%`**, `5,214 / 6,334`).
-    - Phase E adds `verifyJavadocCompleteness` (Checkstyle AST gate, `config/checkstyle/javadoc-completeness.xml`, **`0` violations across `259` public types**) and `generateDebugJavadoc` (**`294` HTML API pages**, `-Xdoclint:all,-missing`) with `pitstop-pro-javadoc` artifact upload.
-    - **Honest live-CI distinction:** Phase D CI Run [`#50754864415`](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/50754864415) passed on PR `#13` (`1a3db08`). Phase E's added Javadoc CI steps are verified locally on `feature/scd-phase-e-delivery` and have not yet executed remotely on GitHub Actions.
-    - `.github/workflows/release.yml`: adapts desktop JAR release publishing to Android by building an **explicitly labelled unsigned APK** (`app-release-unsigned.apk`, R8-minified) on `v*.*.*` tags without requiring signing secrets. First tag `v1.0.0` is pending post-merge.
+    - `jacocoCoreCoverageVerification` enforces **>= 70% core business-logic LINE coverage** (final tagged run: **`82.68%`**, `5,294 / 6,403`).
+    - Main CI Run #17 passed `verifyJavadocCompleteness` (0 violations across 259 public types) and `generateDebugJavadoc` (305 HTML API files) and uploaded `pitstop-pro-javadoc`.
+    - **Final live CI:** [Main Android CI Run #17](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51089428056) and [Release Run #1](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061) both completed successfully.
+    - `.github/workflows/release.yml`: publishes the Android debug-signed APK, unsigned R8 release APK and `SHA256SUMS.txt`. Tag `v1.0.0` and the GitHub Release are published; no desktop JAR is required for the accepted Android project.

@@ -90,7 +90,7 @@
 | Phase E Run #7 confirmed artifacts (`pitstop-pro-debug-apk`, `pitstop-pro-javadoc`, `pitstop-pro-quality-reports`) | **Confirmed uploaded in passing Run #7** | See Run #7 URL above |
 | PR #15 CI APK (**Android CI Run #11**) emulator verification (`PitStop_CI_Run11_API_37`) | **Passed (`7/7` checks)** | APK SHA-256 `724EFB3E...EE369245`; merged at `3b7ba29` |
 | Branch protection required check enabled | **Pending (manual GitHub UI)** | — |
-| First `release.yml` execution on tag `v1.0.0` | **Pending (post-merge)** | — |
+| First `release.yml` execution on tag `v1.0.0` | **Passed — Release Run #1** | https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061 |
 
 ---
 
@@ -141,3 +141,22 @@ Merged into `integration/progressive-import` at `3b7ba29` (`25312ed` dynamic Set
 | `app/build/outputs/apk/release/app-release-unsigned.apk` | `97,597,206` bytes (`93.08 MB`) | `60F45975AAF9E988086029B6028F9268C85F8FEFADEDDB1082EF8AC31025BFF4` |
 
 *(Release build note: R8 emitted the same benign upstream `play-services-location-21.3.0-runtime.jar` `Companion` warning and succeeded cleanly with exit code `0`.)*
+
+
+## 6. Final Main-Branch and Published Release Evidence (22 December 2026)
+
+### Main Android CI Run #17
+- **Run:** [51089428056](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51089428056) — completed successfully on main commit `bd21572146da1bb9041297559886b54e85242c89`.
+- **Checks:** unit tests; JaCoCo core coverage gate; Checkstyle, PMD and SpotBugs execution; Javadoc completeness and HTML generation; debug APK packaging and artifact uploads.
+- **Uploaded artifacts:** `pitstop-pro-debug-apk`, `pitstop-pro-javadoc` (305 HTML files) and `pitstop-pro-quality-reports`.
+
+### Tag-triggered Release Run #1
+- **Run:** [51092684061](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061) — completed successfully on tag `v1.0.0` targeting the same main commit.
+- **Tests:** 38 suites / 232 tests; 0 failures, 0 errors, 0 skipped.
+- **JaCoCo:** core line 5,294/6,403 (82.68%); core branch 2,421/4,092 (59.16%); full app line 7,970/13,879 (57.42%); full app branch 3,289/7,666 (42.90%); service line 636/2,421 (26.27%); service branch 272/1,368 (19.88%).
+- **Static analysis:** Checkstyle 0 errors / 91 warnings; PMD 171 findings (6 intentional P1 null contracts, 165 P3); SpotBugs 97 findings. Analysis completed; the remaining findings are disclosed technical debt, not a zero-finding claim.
+- **Published assets:** `pitstop-pro-v1.0.0-debug.apk` (102,745,039 bytes; SHA-256 `31501c93f5289a08a7a9d927b9bb8d3eb981b9cb6f60680d8aa42fb8aa851ce5`); `pitstop-pro-v1.0.0-release-unsigned.apk` (97,597,206 bytes; SHA-256 `632b2fbd617fe073b8e08bef5142fc51d0e6da3162f1b0fb4896aa0245e7ba66`); and `SHA256SUMS.txt`.
+- **GitHub Release:** [v1.0.0](https://github.com/SaimAli0001/PitStop-Pro-SCD/releases/tag/v1.0.0). The debug APK is installable; the release APK is unsigned because no signing keystore is configured.
+- **Package adaptation:** The course accepted the Android application as the executable package, so no desktop `java -jar` deliverable is required.
+
+The exact XML/HTML reports were downloaded from the Release Run #1 verification artifact. The archived report bundle is included in the closeout material; the release evidence is not based solely on historical Phase D/Phase E checkpoint values.

@@ -1,7 +1,7 @@
 # PitStop Pro SCD — Live Demonstration Script
 
 > **Target duration:** **11:00 minutes** (within the **10–12 minute** window, leaving a 1-minute buffer for questions or transitions)
-> **Application ID:** `com.example.pitstoppro` (`versionName = "1.0"`, Android 8.0+ / API 26+)
+> **Application ID:** `com.example.pitstoppro` (`versionName = "1.0.0"`, Android 8.0+ / API 26+)
 > **Architecture:** Entity–Boundary–Control (`EBC`) with offline-first Room SQLite persistence
 > **Safety policy:** Use **synthetic demo data only**. Never display `local.properties`, API keys, bearer tokens, private hostnames, LAN IPs, or personal vehicle/receipt photos during the presentation.
 
@@ -19,7 +19,7 @@
 | 6 | `6:30 – 7:45` | `1:15` | Expenses Analytics & Receipt OCR | `RecordsFragment` → `ExpensesTabFragment`, `ReceiptScannerActivity` |
 | 7 | `7:45 – 8:45` | `1:00` | AI Care Assistant & Privacy Boundary | `AssistantFragment` |
 | 8 | `8:45 – 9:45` | `1:00` | Backup, CSV Export & Settings | `SettingsActivity` |
-| 9 | `9:45 – 11:00` | `1:15` | Engineering Quality Proof & Wrap-Up | `docs/final-report.pdf`, CI Run `#50754864415`, Javadoc HTML |
+| 9 | `9:45 – 11:00` | `1:15` | Engineering Quality Proof & Wrap-Up | `docs/final-report.pdf`, main CI Run `#51089428056`, Release Run `#51092684061`, Javadoc HTML |
 | | **Total** | **`11:00`** | | **Within 10–12 minute limit** |
 
 ---
@@ -130,13 +130,13 @@ Seed only fictional data (never personal records):
 
 ### Section 9 — Engineering Quality Proof & Wrap-Up (`9:45 – 11:00` | `1:15`)
 - **Artifacts to display (already built/open — do NOT run slow Gradle builds live):**
-  1. `docs/final-report.pdf` (8-page final report) and `README.md`.
-  2. Live GitHub Actions Phase D CI run (`#50754864415` on PR #13, merged at `1a3db08`). *(Note honestly that Phase E Javadoc CI steps are verified locally and pending push.)*
+  1. `docs/final-report.pdf` (9-page final report) and `README.md`.
+  2. Live main CI Run #17 ([successful](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51089428056)) and Release Run #1 ([successful](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061)); show the published [v1.0.0 release](https://github.com/SaimAli0001/PitStop-Pro-SCD/releases/tag/v1.0.0).
   3. Headline verified metrics:
-     - **37 unit test suites / 225 tests passing** (`0` failures, `0` errors, `0` skipped)
-     - **JaCoCo core business logic:** `82.32%` line (`5,214 / 6,334`, CI gate `>= 70%`), `58.68%` branch
-     - **Static analysis:** Checkstyle `0` errors / `91` warnings; PMD `170` (`6` intentional P1 `null` contracts, `164` P3); SpotBugs `97` (`0` on refactored targets); Android Lint `0` code errors
-     - **Javadoc:** `verifyJavadocCompleteness` = `0` violations across `259` public types; `generateDebugJavadoc` = `294` HTML API pages
+     - **38 unit test suites / 232 tests passing** (`0` failures, `0` errors, `0` skipped)
+     - **JaCoCo core business logic:** `82.68%` line (`5,294 / 6,403`, CI gate `>= 70%`), `59.16%` branch
+     - **Static analysis:** Checkstyle `0` errors / `91` warnings; PMD `171` (`6` intentional P1 `null` contracts, `165` P3); SpotBugs `97` (`0` on refactored targets); Android Lint `0` code errors
+     - **Javadoc:** `verifyJavadocCompleteness` = `0` violations across `259` public types; `generateDebugJavadoc` = `305` HTML API pages
 - **Wrap-up statement:** Reiterate what works offline, what relies on external services, and open the floor for viva questions.
 
 ---
@@ -164,5 +164,5 @@ Seed only fictional data (never personal records):
 - [ ] 1 synthetic receipt image (no personal data) stored in the device gallery.
 - [ ] Pre-demo clean backup `.zip` saved locally for quick post-rehearsal recovery if needed.
 - [ ] IDE tabs checked: `local.properties`, `.env`, tokens, personal hostnames, and private user files are **closed and hidden**.
-- [ ] `docs/final-report.pdf`, `docs/user-guide.md`, `app/build/docs/javadoc/index.html` (if presenting locally), and GitHub Actions Run `#50754864415` ready in a browser tab.
+- [ ] `docs/final-report.pdf`, `docs/user-guide.md`, `app/build/docs/javadoc/index.html` (if presenting locally), and GitHub Actions Runs `#51089428056` and `#51092684061` ready in browser tabs.
 - [ ] Stopwatch/timer set to **11:00** to stay strictly inside the 10–12 minute slot.
