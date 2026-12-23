@@ -16,7 +16,7 @@ Core records live locally on the device in **Room SQLite** with **zero account r
 
 - [GitHub Release v1.0.0](https://github.com/SaimAli0001/PitStop-Pro-SCD/releases/tag/v1.0.0) includes an installable debug-signed APK, an unsigned R8 release APK, and `SHA256SUMS.txt`.
 - Final release run: 38 suites / 232 tests, 82.68% core line coverage, 0 Checkstyle errors, PMD 171 findings, and SpotBugs 97 findings.
-- Javadoc generation in main CI Run #17 produced 305 HTML files.
+- Javadoc generation in main CI Run #17 produced 305 HTML files; the subsequent post-PR #21 main CI Run #23 also completed successfully and uploaded a fresh Javadoc artifact.
 
 **Package note:** PitStop Pro is a native Android application. The accepted course package is the Android APK; a desktop `java -jar` deliverable is not part of this project.
 

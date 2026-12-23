@@ -2,18 +2,20 @@
 
 **Release date:** 22 December 2026  
 **Repository:** [SaimAli0001/PitStop-Pro-SCD](https://github.com/SaimAli0001/PitStop-Pro-SCD)  
-**Main / tag commit:** `bd21572146da1bb9041297559886b54e85242c89`  
+**v1.0.0 tag commit:** `bd21572146da1bb9041297559886b54e85242c89`  
+**Post-PR #21 main validation commit:** `130ec284ccb602bbae893b4cd5e65d8d7b8b87b8`  
 **Tag:** `v1.0.0`
 
 ## 1. Verified GitHub workflows
 
 | Workflow | Result | Evidence |
 |---|---|---|
-| Main Android CI Run #17 | Success | [Run #17](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51089428056) |
+| v1.0.0 main Android CI Run #17 | Success | [Run #17](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51089428056) |  
+| Post-PR #21 main Android CI Run #23 | Success | [Run #23](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51113294755) |
 | Tag-triggered Release Run #1 | Success | [Release Run #1](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061) |
 | GitHub Release | Published | [v1.0.0](https://github.com/SaimAli0001/PitStop-Pro-SCD/releases/tag/v1.0.0) |
 
-Main CI ran tests, core coverage verification, static analysis, Javadoc completeness/generation and debug packaging. Release Run #1 repeated verification, built debug and unsigned release APKs, generated checksums, uploaded the verification archive and published the release.
+The v1.0.0 main CI Run #17 ran tests, core coverage verification, static analysis, Javadoc completeness/generation and debug packaging. Release Run #1 repeated verification, built debug and unsigned release APKs, generated checksums, uploaded the verification archive and published the release. After documentation PR #21 was merged, main CI Run #23 passed again on the updated main commit, including tests, the core coverage gate, static-analysis execution, Javadoc generation, debug packaging and artifact uploads.
 
 ## 2. Final tagged-run results
 
@@ -48,6 +50,7 @@ The debug APK is debug-signed and installable for academic evaluation. The relea
 
 - Release Run #1 artifact archive: JUnit XML, JaCoCo XML/HTML, Checkstyle, PMD and SpotBugs reports.
 - Main CI Run #17 artifact archive: debug APK, Javadoc HTML and quality reports.
+- Main CI Run #23 artifacts: debug APK, Javadoc HTML and quality reports. At the time of the 23 December 2026 check, the Javadoc and quality-report artifacts expire on **5 January 2027**; the debug APK artifact expires on **21 January 2027**.
 - Javadoc count verified in the downloaded artifact: 305 HTML files.
 
-The workflow-artifact downloads have retention dates; the separate closeout handoff includes local copies of the Javadoc ZIP and release-report ZIP so they can be retained beyond GitHub Actions artifact expiry.
+Download and retain the Run #23 Javadoc and quality-report ZIPs before their expiry if they are required as standalone hand-in files. The v1.0.0 APKs remain available as GitHub Release assets.
