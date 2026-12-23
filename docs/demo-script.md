@@ -3,7 +3,8 @@
 > **Target duration:** **11:00 minutes** (within the **10–12 minute** window, leaving a 1-minute buffer for questions or transitions)
 > **Application ID:** `com.example.pitstoppro` (`versionName = "1.0.0"`, Android 8.0+ / API 26+)
 > **Architecture:** Entity–Boundary–Control (`EBC`) with offline-first Room SQLite persistence
-> **Safety policy:** Use **synthetic demo data only**. Never display `local.properties`, API keys, bearer tokens, private hostnames, LAN IPs, or personal vehicle/receipt photos during the presentation.
+> **Safety policy:** Use **synthetic demo data only**. Never display `local.properties`, API keys, bearer tokens, private hostnames, LAN IPs, or personal vehicle/receipt photos during the presentation.  
+> **Device testing:** The team confirmed on 23 December 2026 that the final APK was tested on a physical Android device and works as expected. The remaining activity is rehearsal and live presentation.
 
 ---
 
@@ -131,7 +132,7 @@ Seed only fictional data (never personal records):
 ### Section 9 — Engineering Quality Proof & Wrap-Up (`9:45 – 11:00` | `1:15`)
 - **Artifacts to display (already built/open — do NOT run slow Gradle builds live):**
   1. `docs/final-report.pdf` (9-page final report) and `README.md`.
-  2. Live main CI Run #17 ([successful](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51089428056)) and Release Run #1 ([successful](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061)); show the published [v1.0.0 release](https://github.com/SaimAli0001/PitStop-Pro-SCD/releases/tag/v1.0.0).
+  2. Post-PR #21 main CI Run #23 ([successful](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51113294755)) and Release Run #1 ([successful](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061)); show the published [v1.0.0 release](https://github.com/SaimAli0001/PitStop-Pro-SCD/releases/tag/v1.0.0).
   3. Headline verified metrics:
      - **38 unit test suites / 232 tests passing** (`0` failures, `0` errors, `0` skipped)
      - **JaCoCo core business logic:** `82.68%` line (`5,294 / 6,403`, CI gate `>= 70%`), `59.16%` branch
