@@ -16,7 +16,7 @@ This checklist distinguishes repository/release evidence from manual presentatio
 | Specifications / contracts | Complete | `docs/phase-a/specifications.md` |
 | Custom exceptions and logging | Complete | `docs/phase-a/error-handling.md` |
 | Concurrency description | Complete | `docs/phase-a/concurrency.md` |
-| Assignment 3 diagrams | Prepared in handoff | 37-page Word/PDF design attachment; see `docs/design/assignment-3-design-index.md` |
+| Assignment 3 diagrams | Complete (inspected) | Two class-diagram views, use case, 7 SSDs, 7 detailed sequences (all meet 5 lifelines / 10 messages / 2 fragments), 7 activity diagrams and 4-state diagram verified in the 37-page handoff |
 
 ## Phase B — Testing and coverage
 
