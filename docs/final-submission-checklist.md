@@ -2,7 +2,8 @@
 
 **Project:** PitStop Pro SCD  
 **Release:** v1.0.0 (published 22 December 2026)  
-**Main commit:** `bd21572146da1bb9041297559886b54e85242c89`
+**v1.0.0 tag target:** `bd21572146da1bb9041297559886b54e85242c89`  
+**Post-PR #21 main CI:** Run #23 passed on `130ec284ccb602bbae893b4cd5e65d8d7b8b87b8`
 
 This checklist distinguishes repository/release evidence from manual presentation and identity tasks that still require team action.
 
@@ -38,7 +39,7 @@ This checklist distinguishes repository/release evidence from manual presentatio
 
 | Deliverable | Status | Evidence |
 |---|---|---|
-| CI workflow with green build | Complete | Main CI Run #17 |
+| CI workflow with green build | Complete | Post-PR #21 main CI Run #23 passed; [workflow evidence](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51113294755) |
 | Executable JAR / Package | Complete by course-approved Android adaptation | Android APK package; no desktop JAR required |
 | Tag v1.0.0, release notes and changelog | Complete | Tag and [GitHub Release](https://github.com/SaimAli0001/PitStop-Pro-SCD/releases/tag/v1.0.0) published |
 | APKs and checksums | Complete | Debug APK, unsigned R8 release APK and SHA256SUMS.txt |
@@ -48,16 +49,18 @@ This checklist distinguishes repository/release evidence from manual presentatio
 | Deliverable | Status | Evidence / remaining action |
 |---|---|---|
 | README and user guide | Complete | Repository root and `docs/user-guide.md` |
-| Javadoc | Complete | 305 HTML files generated and uploaded in main CI Run #17; preserved in handoff |
+| Javadoc | Complete | 305 HTML files verified in the v1.0.0 release evidence; the later main CI Run #23 also uploaded a Javadoc artifact |
 | Final report (8–10 pages) | Prepared | 9-page Word/PDF report in handoff |
-| Group cover sheet | Prepared, not final-print ready | Fill the group number only; all member names and roll numbers are confirmed |
-| Demo (10–12 minutes) | **To perform live** | Follow `docs/demo-script.md`; rehearse on the final debug APK |
-| Individual contribution evidence | Complete based on repository history and member confirmation | Asif Jan confirms the historic `Asif` / `Asif Khattak` Git identities; see contribution evidence |
+| Group cover sheet | Complete | Updated cover sheet marks the group/project number N/A because none was assigned in the course handout |
+| Physical-device testing | Complete (team-confirmed) | Team confirms the final APK was tested on a physical device and works as expected (23 December 2026) |
+| Demo (10–12 minutes) | **To perform live** | 11-minute script is prepared; rehearse and deliver the live demonstration |  
+| Individual contribution evidence | Complete with review-status disclosure | Official roster and contribution mapping are documented; PR approvals and PRs without submitted reviews are distinguished in `docs/contribution-evidence.md` |
 
 ## Final manual actions
 
-1. Fill in the group number on the cover sheet.
+1. Print the updated group cover sheet; the group/project number is marked **N/A (not assigned by the course)**.
 2. Rehearse and perform the 10–12 minute Android demo, ensuring each member can explain their own contributions and the code they present.
-3. Before printing, cross-check every detailed sequence diagram against Assignment 3's lifeline/message/combined-fragment rules.
+3. Download and retain the Run #23 Javadoc and quality-report artifacts before their 5 January 2027 expiry.
+4. Bring the Assignment 3 design handoff, application, repository and reports open before the presentation.
 
 The Android APK is the executable package accepted for this project; no `java -jar` artifact is part of this submission.
