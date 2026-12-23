@@ -2,19 +2,20 @@
 
 > **Repository:** `SaimAli0001/PitStop-Pro-SCD` (private GitHub repository)
 > **Integrated baseline:** `1a3db08` (`integration/progressive-import`, 51 commits: 38 non-merge + 13 PR merges `#1`–`#13`)
-> **Final submission:** `main` at `bd21572146da1bb9041297559886b54e85242c89`; tag `v1.0.0` published.
+> **v1.0.0 tag target:** `bd21572146da1bb9041297559886b54e85242c89` (published release commit).  
+> **Post-PR #21 main validation:** Run #23 passed on `130ec284ccb602bbae893b4cd5e65d8d7b8b87b8`.
 > **Phase E branch:** `feature/scd-phase-e-delivery` (`866d026` through `48e389d` — 9 commits prior to Step 4 documentation)
 
 ---
 
 ## 1. Evidence Scope & Verification Policy
 
-Every statement below is drawn strictly from **verifiable local Git commit metadata, merge commits, and commit diffs**.
+Contribution statements below are drawn from **Git commit metadata, merge commits, commit diffs, GitHub PR review records, and explicit member confirmation**.
 
 Three distinct collaboration roles are deliberately separated:
 1. **Commit authorship** — determined from the Git `Author` field on **non-merge commits** (the developer who authored the committed source/doc change).
 2. **PR merge participation** — determined from the Git `Author` field on **`Merge pull request #N`** commits (the person who clicked Merge on GitHub). Merging another contributor's PR is recorded as integration/merge participation, **not** as code authorship.
-3. **GitHub PR review approval & inline review comments** — **could NOT be verified locally.** `gh` CLI is not installed in this environment, and unauthenticated requests to the private GitHub REST API return HTTP `404 Not Found`. Therefore, no PR review approvals, review comments, or reviewer assignments are claimed or inferred here.
+3. **GitHub PR review submissions** — the submitted review records were checked directly. Recorded `APPROVED` reviews are: Yumna Sajal on PRs `#1`, `#2`, `#3`, `#8`, `#9`, `#10`, `#11`, `#14`, `#15`, `#16`, and `#17`; Muhammad Asif Jan's confirmed GitHub account (`asifcodespace29`) on PRs `#4`, `#5`, `#9`, `#10`, and `#11`; and Muhammad Saim Ali on PR `#6`. No submitted review records were present for PRs `#7`, `#12`, `#13`, `#18`, `#19`, and `#21`. A merge is not counted as a review. PR `#20` was closed without merging and is not counted as a delivered change.
 
 *No contribution percentages, effort weights, or undocumented responsibilities are invented.*
 
@@ -181,5 +182,6 @@ Use this checklist to rehearse all seven core SE321 evaluation areas against the
     - `.github/workflows/android-ci.yml`: runs `./gradlew testDebugUnitTest jacocoTestReport jacocoCoreCoverageVerification staticAnalysis assembleDebug` on pushes and PRs targeting `integration/progressive-import`, using safe reserved `.invalid` URLs and dummy placeholder tokens (`AI_BACKEND_*`) so no secrets enter CI APKs.
     - `jacocoCoreCoverageVerification` enforces **>= 70% core business-logic LINE coverage** (final tagged run: **`82.68%`**, `5,294 / 6,403`).
     - Main CI Run #17 passed `verifyJavadocCompleteness` (0 violations across 259 public types) and `generateDebugJavadoc` (305 HTML API files) and uploaded `pitstop-pro-javadoc`.
-    - **Final live CI:** [Main Android CI Run #17](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51089428056) and [Release Run #1](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061) both completed successfully.
+    - **Release evidence:** [Main Android CI Run #17](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51089428056) and [Release Run #1](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51092684061) completed successfully for v1.0.0.
+    - **Post-PR #21 main closeout validation:** [Android CI Run #23](https://github.com/SaimAli0001/PitStop-Pro-SCD/actions/runs/51113294755) passed on `130ec284ccb602bbae893b4cd5e65d8d7b8b87b8`, including tests, core coverage gate, static-analysis execution, Javadoc generation, debug APK packaging, and artifact uploads.
     - `.github/workflows/release.yml`: publishes the Android debug-signed APK, unsigned R8 release APK and `SHA256SUMS.txt`. Tag `v1.0.0` and the GitHub Release are published; no desktop JAR is required for the accepted Android project.
